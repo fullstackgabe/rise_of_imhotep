@@ -23,7 +23,7 @@ const MUMMY_LAYER     := 8
 const GHOST_TIME      := 1.5
 var _ghost_t := 0.0    ## > 0: atravessando as outras múmias para desencalhar
 ## Mapa infinito: múmia que ficou muito para trás reaparece em volta do jogador.
-const RELOCATE_DIST := 1050.0   ## era 1400: correndo, a múmia ficava entre 900 e 1400 px, fora da tela, e a horda nunca acabava (usuário 14/12)
+const RELOCATE_EXTRA := 290.0   ## px além do anel onde as múmias nascem (1050 em 16:9; era 1400: ficavam fora da tela e a horda nunca acabava, usuário 14/12)
 const STUCK_LIMIT := 1.0     ## s quase parada querendo andar = presa num obstáculo (usuário 14/12)
 var _stuck_t := 0.0
 
@@ -138,10 +138,9 @@ func _refresh_path() -> void:
 	var map    = get_tree().get_first_node_in_group("map")
 	if player == null or map == null:
 		return
-	if global_position.distance_to(player.global_position) > RELOCATE_DIST:
-		var wm = get_tree().get_first_node_in_group("wave_manager")
-		if wm:
-			global_position = wm._free_spot(wm.ahead_point())   ## reaparece na FRENTE de quem está correndo, em lugar livre
+	var wm = get_tree().get_first_node_in_group("wave_manager")
+	if wm and global_position.distance_to(player.global_position) > wm.ring_min() + RELOCATE_EXTRA:
+		global_position = wm._free_spot(wm.ahead_point())   ## reaparece na FRENTE de quem está correndo, em lugar livre
 	## a rota é dos pés (onde fica a colisão), de pé a pé; volta para a posição do nó
 	var feet: Vector2 = $CollisionShape2D.position * scale
 	var player_feet: Vector2 = player.get_node("CollisionShape2D").global_position

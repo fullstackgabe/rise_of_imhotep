@@ -27,8 +27,8 @@ func _build_ui() -> void:
 func _add_background() -> void:
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.03, 0.01)
-	bg.size  = Vector2(1280, 720)
 	add_child(bg)
+	Styles.fit_menu(self, bg)
 
 func _add_title() -> void:
 	var lbl := Label.new()

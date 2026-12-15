@@ -15,7 +15,9 @@ func _ready() -> void:
 	_btn = Button.new()
 	_btn.focus_mode = Control.FOCUS_NONE
 	_btn.size = Vector2(48, 48)
-	_btn.position = Vector2(1220, 394)
+	_btn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+	_btn.offset_left = -60.0; _btn.offset_right = -12.0
+	_btn.offset_top = 34.0;   _btn.offset_bottom = 82.0   ## embaixo do botão de som
 	var over := Styles.flat(Color(0, 0, 0, 0.65), 24, 0)
 	_btn.add_theme_stylebox_override("normal", Styles.flat(Color(0, 0, 0, 0.45), 24, 0))
 	_btn.add_theme_stylebox_override("hover", over)
@@ -55,11 +57,12 @@ func _open(by_keys: bool) -> void:
 	get_tree().paused = true
 	_modal = ColorRect.new()
 	_modal.color = Color(0, 0, 0, 0.65)
-	_modal.size = Vector2(1280, 720)
+	_modal.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_modal)
 	var box := Panel.new()
-	box.size = Vector2(560, 230)
-	box.position = Vector2(360, 245)
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.offset_left = -280.0; box.offset_right = 280.0
+	box.offset_top = -115.0;  box.offset_bottom = 115.0
 	box.add_theme_stylebox_override("panel", Styles.bordered(Color(0.1, 0.07, 0.03), Color(0.5, 0.37, 0.12), 10, 3))
 	_modal.add_child(box)
 	_label(box, "Voltar para a tela inicial?", 30, 30, GOLD)

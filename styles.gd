@@ -48,3 +48,16 @@ static func back_button(on_pressed: Callable) -> Button:
 	btn.add_child(arrow)
 	btn.pressed.connect(on_pressed)
 	return btn
+
+## Telas de menu são desenhadas em 1280×720. Com o jogo ocupando a tela toda (aspect expand, sem borda
+## preta), a área visível pode ser mais larga ou mais alta: centraliza a tela e estica o fundo.
+static func fit_menu(screen: Node2D, bg: ColorRect = null) -> void:
+	var fit := func() -> void:
+		var view := screen.get_viewport_rect().size
+		screen.position = ((view - Vector2(1280, 720)) / 2.0).round()
+		if bg:
+			bg.position = -screen.position
+			bg.size = view
+	screen.get_viewport().size_changed.connect(fit)
+	screen.tree_exiting.connect(func() -> void: screen.get_viewport().size_changed.disconnect(fit))
+	fit.call()

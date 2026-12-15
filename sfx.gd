@@ -49,7 +49,7 @@ func _build_mute_button() -> void:
 	_mute_btn.focus_mode = Control.FOCUS_NONE   ## Enter/espaço não alternam o som sem querer
 	_mute_btn.custom_minimum_size = Vector2(48, 48)
 	_mute_btn.size = Vector2(48, 48)
-	_mute_btn.position = Vector2(1280 - 48 - 12, (720 - 48) / 2.0)
+	_mute_btn.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 12)
 	_mute_btn.tooltip_text = "Som ligado/desligado (M)"
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0, 0, 0, 0.45)

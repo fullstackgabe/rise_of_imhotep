@@ -210,13 +210,17 @@ func is_spot_free(p: Vector2) -> bool:
 	return true
 
 ## Mapa infinito: nasce num anel em volta do jogador, logo fora da tela.
-const SPAWN_RING_MIN := 760.0
-const SPAWN_RING_MAX := 900.0
+## (760 a 900 px em 16:9; telas mais compridas, como a do celular, empurram o anel para fora)
+func ring_min() -> float:
+	return maxf(760.0, get_viewport().get_visible_rect().size.length() / 2.0 + 26.0)
+
+func _ring() -> float:
+	return ring_min() + randf() * 140.0
 
 func spawn_point_near_player() -> Vector2:
 	var player = get_tree().get_first_node_in_group("player")
 	var center: Vector2 = player.global_position if player else Vector2(640, 360)
-	return center + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(SPAWN_RING_MIN, SPAWN_RING_MAX)
+	return center + Vector2.RIGHT.rotated(randf() * TAU) * _ring()
 
 ## Ponto à frente de para onde o jogador anda (cone de 70°), fora da tela; parado = qualquer lado.
 ## Usado para trazer de volta múmias que ficaram para trás (senão a horda não acaba).
@@ -225,7 +229,7 @@ func ahead_point() -> Vector2:
 	if player == null or player.velocity.length() < 1.0:
 		return spawn_point_near_player()
 	var ang: float = player.velocity.angle() + randf_range(-TRICKLE_SPREAD, TRICKLE_SPREAD) / 2.0
-	return player.global_position + Vector2.RIGHT.rotated(ang) * randf_range(SPAWN_RING_MIN, SPAWN_RING_MAX)
+	return player.global_position + Vector2.RIGHT.rotated(ang) * _ring()
 
 ## Leva aos poucos: sorteia frente ou atrás de para onde o jogador anda (parado = qualquer lado).
 func _trickle_position() -> Vector2:
@@ -235,4 +239,4 @@ func _trickle_position() -> Vector2:
 	var ang: float = player.velocity.angle() + randf_range(-TRICKLE_SPREAD, TRICKLE_SPREAD) / 2.0
 	if randf() < 0.5:
 		ang += PI
-	return player.global_position + Vector2.RIGHT.rotated(ang) * randf_range(SPAWN_RING_MIN, SPAWN_RING_MAX)
+	return player.global_position + Vector2.RIGHT.rotated(ang) * _ring()

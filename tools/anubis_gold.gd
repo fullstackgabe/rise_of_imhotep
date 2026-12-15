@@ -5,7 +5,7 @@ extends SceneTree
 
 ## do escuro ao claro. Metal = sombra funda e reflexo quase branco, com pouco meio-tom.
 const GOLD  := [Color("2a1804"), Color("5e3d0a"), Color("a8761a"), Color("dba832"), Color("fbe08a"), Color("fffbe6")]
-const BLACK := [Color("050507"), Color("121218"), Color("24242e"), Color("3c3c4a"), Color("5c5c6e")]
+const BODY := [Color("120b09"), Color("33231e"), Color("5a443b"), Color("87705f"), Color("b59d87")]
 const STEEL := [Color("15171d"), Color("3a3f4c"), Color("6f7788"), Color("a9b2c2"), Color("eef2f8")]
 
 func _initialize() -> void:
@@ -23,12 +23,13 @@ func _walk(src: String, dst: String) -> void:
 		var img := Image.load_from_file(src + "/" + f)
 		var src_img := img.duplicate() as Image
 		_join_white(src_img)
+		var fur := _face_pixels(src_img)
 		var top := _cloth_top(src_img)
 		for y in img.get_height():
 			for x in img.get_width():
 				var c := src_img.get_pixel(x, y)
 				if c.a > 0.1:
-					img.set_pixel(x, y, _plate(src_img, x, y, top) if _is_cloth(c) else _recolor(c))
+					img.set_pixel(x, y, _plate(src_img, x, y, top) if _is_cloth(c) else (_ramp(BODY, c.get_luminance() * 2.2) if fur.has(Vector2i(x, y)) else _recolor(c)))
 		img.save_png(dst + "/" + f)
 
 func _is_cloth(c: Color) -> bool:
@@ -75,6 +76,39 @@ func _plate(img: Image, x: int, y: int, top: int) -> Color:
 	out.a = img.get_pixel(x, y).a
 	return out
 
+func _is_steel(c: Color) -> bool:
+	return c.a > 0.1 and c.b >= c.r - 0.03 and c.s < 0.65 and c.v > 0.16
+
+## O rosto e as listras do lenço são cinza-azulados como o machado, e o focinho sumia. Manchas escuras
+## desse tom viram pelo (usuário 15/12: "cara de cachorro"); a lâmina é uma mancha clara e continua aço.
+func _face_pixels(img: Image) -> Dictionary:
+	var seen := {}
+	var fur := {}
+	for y in img.get_height():
+		for x in img.get_width():
+			if seen.has(Vector2i(x, y)) or not _is_steel(img.get_pixel(x, y)):
+				continue
+			var blob: Array[Vector2i] = [Vector2i(x, y)]
+			seen[blob[0]] = true
+			var i := 0
+			var light := 0
+			while i < blob.size():
+				var q := blob[i]
+				i += 1
+				light += int(img.get_pixelv(q).v > 0.62)
+				for dx in [-1, 0, 1]:
+					for dy in [-1, 0, 1]:
+						var n := q + Vector2i(dx, dy)
+						if n.x < 0 or n.y < 0 or n.x >= img.get_width() or n.y >= img.get_height() or seen.has(n) or not _is_steel(img.get_pixelv(n)):
+							continue
+						seen[n] = true
+						blob.append(n)
+			if float(light) / blob.size() < 0.25:
+				for q in blob:
+					if img.get_pixelv(q).v < 0.75:   ## dentes ficam brancos
+						fur[q] = true
+	return fur
+
 func _recolor(c: Color) -> Color:
 	var l := c.get_luminance()
 	var gold  := c.h >= 0.018 and c.h < 0.17 and c.s > 0.42 and c.v > 0.5
@@ -88,7 +122,7 @@ func _recolor(c: Color) -> Color:
 	elif steel:
 		out = _ramp(STEEL, l)
 	else:
-		out = _ramp(BLACK, l * 1.9)
+		out = _ramp(BODY, l * 1.9)
 	out.a = c.a
 	return out
 

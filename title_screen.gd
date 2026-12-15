@@ -1,7 +1,7 @@
 extends Node2D
 
-const BG_SCALE := 3.6     # faixas de 480×200 px × 3.6: altura exata de 720
-const VIEW_W   := 1280.0 / BG_SCALE   # largura visível em px da arte (~356)
+const ART_H := 200.0      # altura das faixas do fundo em px da arte
+var _bg_scale := 3.6      # a faixa cobre a altura da tela (720 → 3,6)
 
 ## Fundo em camadas que se repetem sozinhas na horizontal (tools/title_layers.py desenha
 ## tudo com x módulo a largura, então não há emenda) e rolam sempre para a esquerda, cada
@@ -23,7 +23,10 @@ var _t := 0.0
 func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	Sfx.play_music("music_menu")   ## música calma de menu; a partida troca para "music"
+	Styles.fit_menu(self)
 	_add_background()
+	get_viewport().size_changed.connect(_fit_background)
+	_fit_background()
 	_add_title()
 	_add_start_button()
 
@@ -38,7 +41,16 @@ func _process(delta: float) -> void:
 		var off := fmod(_t * float(l[1]), w)
 		var whole := floorf(off)
 		s.region_rect.position.x = whole
-		s.position.x = -roundf((off - whole) * BG_SCALE)
+		s.position = Vector2(-roundf((off - whole) * _bg_scale), 0) - position
+
+## O fundo cobre a tela toda, de qualquer formato.
+func _fit_background() -> void:
+	var view := get_viewport_rect().size
+	_bg_scale = view.y / ART_H
+	for l in _layers:
+		var s: Sprite2D = l[0]
+		s.scale = Vector2(_bg_scale, _bg_scale)
+		s.region_rect.size.x = ceilf(view.x / _bg_scale) + 1.0
 
 func _add_background() -> void:
 	for d in LAYERS:
@@ -49,10 +61,9 @@ func _add_background() -> void:
 		s.texture        = tex
 		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-		s.scale          = Vector2(BG_SCALE, BG_SCALE)
 		s.centered       = false
 		s.region_enabled = true
-		s.region_rect    = Rect2(0, 0, ceilf(VIEW_W) + 1.0, tex.get_height())
+		s.region_rect    = Rect2(0, 0, 1, tex.get_height())
 		add_child(s)
 		_layers.append([s, d[1]])
 

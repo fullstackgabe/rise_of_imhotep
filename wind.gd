@@ -9,10 +9,10 @@ shader_type canvas_item;
 uniform sampler2D noise : repeat_enable, filter_linear;
 uniform vec2 center = vec2(0.0);
 uniform float gust = 0.5;
-const vec2 SIZE = vec2(1360.0, 800.0);
+uniform vec2 area = vec2(1360.0, 800.0);
 const float PX = 3.0;
 void fragment() {
-	vec2 cell = floor((center + (UV - 0.5) * SIZE) / PX);
+	vec2 cell = floor((center + (UV - 0.5) * area) / PX);
 	vec2 w = cell * PX;
 	float big = texture(noise, vec2(w.x / 1500.0 - TIME * 0.22, w.y / 520.0 + sin(w.x * 0.004 + TIME * 0.5) * 0.04)).r;
 	float small = texture(noise, vec2(w.x / 620.0 - TIME * 0.60, w.y / 210.0 + big * 0.5)).r;
@@ -31,7 +31,6 @@ func _ready() -> void:
 	z_index = 3   ## por cima de personagens e cenário, embaixo do HUD
 	_dust = Sprite2D.new()
 	_dust.texture = _grain_texture()
-	_dust.scale = Vector2(1360, 800)
 	_dust_mat = ShaderMaterial.new()
 	_dust_mat.shader = Shader.new()
 	_dust_mat.shader.code = DUST
@@ -39,7 +38,16 @@ func _ready() -> void:
 	_dust.material = _dust_mat
 	add_child(_dust)
 	_grains = _emitter(70, _grain_texture(), 260.0, 460.0, 3.0)
+	get_viewport().size_changed.connect(_fit)
+	_fit()
 	Sfx.play_wind()
+
+## Cobre a tela toda, de qualquer formato, com folga de 40 px.
+func _fit() -> void:
+	var area := get_viewport_rect().size + Vector2(80, 80)
+	_dust.scale = area
+	_dust_mat.set_shader_parameter("area", area)
+	_grains.emission_rect_extents = Vector2(area.x / 2.0 + 20.0, area.y / 2.0 + 40.0)
 
 func _exit_tree() -> void:
 	Sfx.stop_wind()

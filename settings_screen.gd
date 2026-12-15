@@ -66,8 +66,8 @@ func _ready() -> void:
 	Sfx.play_music("music_menu")
 	var bg := ColorRect.new()
 	bg.color = Color(0.05, 0.03, 0.01)
-	bg.size = Vector2(1280, 720)
 	add_child(bg)
+	Styles.fit_menu(self, bg)
 	_label(self, "CONFIGURAÇÕES", Vector2(0, 28), 1280, 40, GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(Styles.back_button(_go_back))
 	for t in _tabs.size():
