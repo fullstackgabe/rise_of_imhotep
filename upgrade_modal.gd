@@ -87,6 +87,7 @@ func show_modal(level: int) -> void:
 	_card_value("RegenCard").text  = "Atual: %.1fs" % PlayerStats.regen_rate
 	visible = true
 	get_tree().paused = true
+	Sfx.pause_music(true)   ## sem música enquanto escolhe a melhoria (usuário 14/12)
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 
 # --- Callbacks dos botões ---
@@ -114,4 +115,5 @@ func _on_regen_pressed() -> void:
 func _close() -> void:
 	visible = false
 	get_tree().paused = false
+	Sfx.pause_music(false)
 	Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)

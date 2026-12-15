@@ -15,3 +15,9 @@ desktop.ini
 
 # Downloads do PixelLab
 *.zip
+
+# Artes antigas (backup local)
+.backup_props_*/
+
+# Python (tools)
+__pycache__/

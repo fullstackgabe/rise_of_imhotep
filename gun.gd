@@ -45,3 +45,4 @@ func shoot() -> void:
 	bullet.direction = dir
 	bullet.global_position = to_global(MUZZLE_LOCAL)
 	get_tree().current_scene.add_child(bullet)
+	Sfx.play("shoot", -14.0)   ## "Sniper Shot Muffled" (Freesound 815477, CC0), escolha do usuário 15/12

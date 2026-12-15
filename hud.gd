@@ -2,6 +2,7 @@ extends CanvasLayer
 
 var hp         := 0
 var level      := 1
+var _wave      := 1      # horda em andamento (a que matou o jogador não conta como sobrevivida)
 var _xp        := 0      # XP atual do jogador
 var _xp_needed := 60     # XP necessário para o próximo nível (cresce 1.5× a cada nível)
 
@@ -62,6 +63,7 @@ func add_xp(amount: int) -> void:
 		_xp_needed = int(_xp_needed * 1.5)
 		level     += 1
 		level_label.text = "Nível %d" % level
+		Sfx.play("level_up", -4.0, 0.0)   ## arpejo suave (de volta a pedido, 14/12)
 		var modal = get_tree().get_first_node_in_group("upgrade_modal")
 		if modal:
 			modal.show_modal(level)
@@ -72,10 +74,11 @@ func _update_xp() -> void:
 	xp_bar.value  = float(_xp) / float(_xp_needed) * 100.0
 	xp_value.text = "%d/%d" % [_xp, _xp_needed]
 
-# --- Onda ---
+# --- Horda ---
 
 func set_wave(n: int) -> void:
-	wave_label.text = "Onda %d" % n
+	_wave = n
+	wave_label.text = "Horda %d" % n
 
 # --- Toast (mensagem temporária) ---
 
@@ -93,6 +96,18 @@ func show_toast(msg: String) -> void:
 
 func _game_over() -> void:
 	game_over.visible = true
+	## "Você sobreviveu N hordas" (usuário 14/12): conta as hordas vencidas antes da atual
+	var done := _wave - 1
+	var msg := Label.new()
+	msg.text = "Você sobreviveu %d %s" % [done, "horda" if done == 1 else "hordas"]
+	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	msg.set_anchors_preset(Control.PRESET_CENTER)
+	msg.offset_left = -400.0; msg.offset_right = 400.0
+	msg.offset_top = 30.0;    msg.offset_bottom = 75.0
+	msg.add_theme_font_size_override("font_size", 32)
+	msg.add_theme_color_override("font_color", Color(0.9, 0.75, 0.3))
+	game_over.add_child(msg)
+	Sfx.stop_music()
 	get_tree().paused = true
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 

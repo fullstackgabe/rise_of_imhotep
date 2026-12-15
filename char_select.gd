@@ -2,14 +2,15 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Rick O'Connell",  "desc": "Soldado aventureiro\nForça e velocidade",    "color": Color(0.3, 0.55, 1.0) },
-	{ "id": "evelyn", "name": "Evelyn Carnahan",  "desc": "Exploradora corajosa\nAgilidade e precisão", "color": Color(1.0, 0.25, 0.25) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Soldado aventureiro\nForça e velocidade",    "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Exploradora corajosa\nAgilidade e precisão", "color": Color(1.0, 0.25, 0.25) },
 ]
 
 var _selected_index := 0  # índice do personagem atualmente destacado
 var _panel_styles   := []  # guarda o StyleBoxFlat de cada painel para atualizar a borda
 
 func _ready() -> void:
+	Sfx.play_music("music_menu")   ## continua do título sem reiniciar
 	_build_ui()
 	_update_selection()
 
@@ -135,6 +136,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file("res://title_screen.tscn")
 
 func _select(idx: int) -> void:
+	if idx != _selected_index:
+		pass   ## som ao trocar de personagem removido (usuário 14/12: "tá ruim")
 	_selected_index = idx
 	_update_selection()
 
@@ -156,6 +159,7 @@ func _update_selection() -> void:
 			sty.border_width_right  = 3
 
 func _start_game() -> void:
+	## (clique removido junto com o da seleção, 14/12)
 	PlayerStats.reset()
 	PlayerStats.selected_character = CHARS[_selected_index]["id"]
 	get_tree().change_scene_to_file("res://main.tscn")

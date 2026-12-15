@@ -30,6 +30,7 @@ var _trickle_t  := 0.0
 func _ready() -> void:
 	add_to_group("wave_manager")
 	call_deferred("_spawn_wave")
+	Sfx.stop_music()   ## música só na tela inicial (usuário 14/12)
 
 func _process(delta: float) -> void:
 	if _pending <= 0:
@@ -75,8 +76,42 @@ func _spawn_one(pos: Vector2) -> void:
 	enemy.speed_multiplier = speed_mult
 	enemy.damage           = int(damage_raw)
 	enemy.hp               = int(hp_raw)
-	enemy.position         = pos
+	enemy.position         = _free_spot(pos)
 	get_parent().add_child(enemy)
+
+## Não nasce dentro de água (oásis) nem de pirâmide/palmeira (usuário 14/12): testa o ponto
+## (com folga de 40 px) e, se estiver ocupado, sorteia outro no anel.
+## A colisão da múmia fica nos PÉS (~41 px abaixo do nó, escala 1,7): testa ali e no corpo.
+## Também recusa ponto em cima do desenho de pirâmide/palmeira/oásis (a colisão deles só cobre a
+## base; nascer na parte de cima do desenho parecia "em cima da pirâmide").
+const ENEMY_FEET := Vector2(0, 41)
+
+func _free_spot(pos: Vector2) -> Vector2:
+	var p := pos
+	for i in 20:
+		if is_spot_free(p):
+			return p
+		p = spawn_point_near_player()
+	return p
+
+func is_spot_free(p: Vector2) -> bool:
+	var space := get_viewport().get_world_2d().direct_space_state
+	var shape := CircleShape2D.new()
+	shape.radius = 28.0
+	var q := PhysicsShapeQueryParameters2D.new()
+	q.shape = shape
+	q.collision_mask = 1 | 16
+	for off in [ENEMY_FEET, Vector2.ZERO]:
+		q.transform = Transform2D(0.0, p + off)
+		if not space.intersect_shape(q, 1).is_empty():
+			return false
+	for prop in get_tree().get_nodes_in_group("prop"):
+		var base: Vector2 = prop.get_meta("base", Vector2.INF)
+		var r: float = prop.get_meta("radius", 0.0)
+		## desenho fica acima da base: centro meio raio acima, folga de 30 px
+		if (p + ENEMY_FEET).distance_to(base - Vector2(0, r * 0.5)) < r + 30.0:
+			return false
+	return true
 
 ## Mapa infinito: nasce num anel em volta do jogador, logo fora da tela.
 const SPAWN_RING_MIN := 760.0
@@ -86,6 +121,15 @@ func spawn_point_near_player() -> Vector2:
 	var player = get_tree().get_first_node_in_group("player")
 	var center: Vector2 = player.global_position if player else Vector2(640, 360)
 	return center + Vector2.RIGHT.rotated(randf() * TAU) * randf_range(SPAWN_RING_MIN, SPAWN_RING_MAX)
+
+## Ponto à frente de para onde o jogador anda (cone de 70°), fora da tela; parado = qualquer lado.
+## Usado para trazer de volta múmias que ficaram para trás (senão a horda não acaba).
+func ahead_point() -> Vector2:
+	var player = get_tree().get_first_node_in_group("player")
+	if player == null or player.velocity.length() < 1.0:
+		return spawn_point_near_player()
+	var ang: float = player.velocity.angle() + randf_range(-TRICKLE_SPREAD, TRICKLE_SPREAD) / 2.0
+	return player.global_position + Vector2.RIGHT.rotated(ang) * randf_range(SPAWN_RING_MIN, SPAWN_RING_MAX)
 
 ## Leva aos poucos: sorteia frente ou atrás de para onde o jogador anda (parado = qualquer lado).
 func _trickle_position() -> Vector2:

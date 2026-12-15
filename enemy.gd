@@ -23,7 +23,9 @@ const DETOUR_TIME     := 0.6
 var _detour_dir := Vector2.ZERO
 var _detour_t   := 0.0
 ## Mapa infinito: múmia que ficou muito para trás reaparece em volta do jogador.
-const RELOCATE_DIST := 1400.0
+const RELOCATE_DIST := 1050.0   ## era 1400: correndo, a múmia ficava entre 900 e 1400 px, fora da tela, e a horda nunca acabava (usuário 14/12)
+const STUCK_LIMIT := 1.0     ## s quase parada querendo andar = presa num obstáculo (usuário 14/12)
+var _stuck_t := 0.0
 
 func _ready() -> void:
 	add_to_group("enemy")
@@ -95,7 +97,7 @@ func _refresh_path() -> void:
 	if global_position.distance_to(player.global_position) > RELOCATE_DIST:
 		var wm = get_tree().get_first_node_in_group("wave_manager")
 		if wm:
-			global_position = wm.spawn_point_near_player()
+			global_position = wm._free_spot(wm.ahead_point())   ## reaparece na FRENTE de quem está correndo, em lugar livre
 	var new_path = map.find_path(global_position, player.global_position)
 	if not new_path.is_empty():
 		_path       = new_path
@@ -119,8 +121,10 @@ func _follow_path() -> void:
 		want = (want * 0.3 + _detour_dir).normalized()
 	var vel := want * BASE_SPEED * speed_multiplier
 	velocity = vel
+	var before := global_position
 	move_and_slide()
 	_check_blocked(to_next.normalized())
+	_check_stuck(before, vel)
 	_facing = CharacterAnim.update_anim($Visual, vel, _facing)
 	$Visual.flip_h = (_facing == "east")
 
@@ -144,6 +148,25 @@ func _check_blocked(goal_dir: Vector2) -> void:
 		_detour_t   = DETOUR_TIME
 		return
 
+## Presa (encalhada num canto do oásis/pirâmide/palmeira): longe do jogador reaparece em lugar
+## livre fora da tela; perto, contorna pelo outro lado por mais tempo.
+func _check_stuck(before: Vector2, vel: Vector2) -> void:
+	var dt := get_physics_process_delta_time()
+	if global_position.distance_to(before) < vel.length() * dt * 0.25:
+		_stuck_t += dt
+	else:
+		_stuck_t = maxf(0.0, _stuck_t - dt)
+	if _stuck_t < STUCK_LIMIT:
+		return
+	_stuck_t = 0.0
+	var player = get_tree().get_first_node_in_group("player")
+	var wm = get_tree().get_first_node_in_group("wave_manager")
+	if player and wm and global_position.distance_to(player.global_position) > 700.0:
+		global_position = wm._free_spot(wm.spawn_point_near_player())
+	else:
+		_detour_dir = -_detour_dir if _detour_dir != Vector2.ZERO else vel.normalized().orthogonal()
+		_detour_t = DETOUR_TIME * 2.0
+
 # --- Vida e dano ---
 
 func take_damage(amount: int = 1) -> void:
@@ -151,11 +174,14 @@ func take_damage(amount: int = 1) -> void:
 		return
 	hp -= amount
 	_flash()
+	if hp > 0:
+		Sfx.play("enemy_hit", -14.0)   ## mais suave (usuário 14/12)
 	if hp <= 0:
 		_die()
 
 func _die() -> void:
 	_dying = true
+	Sfx.play("enemy_die", -12.0, 0.15)   ## sopro de areia, suave (de volta a pedido, 14/12)
 	remove_from_group("enemy")
 	set_physics_process(false)
 	$CollisionShape2D.set_deferred("disabled", true)
@@ -169,6 +195,11 @@ func _die() -> void:
 	if hud:
 		hud.add_xp(PlayerStats.XP_PER_KILL)
 
+	## vira areia (14/12): o efeito copia o quadro atual e fica no lugar enquanto a múmia some
+	var fx := preload("res://sand_death.gd").new()
+	fx.position = global_position
+	get_parent().add_child(fx)
+	fx.setup($Visual)
 	queue_free()
 
 func _flash() -> void:

@@ -1,52 +1,64 @@
 extends Node2D
 
-const PAN_PERIOD   := 26.0   # segundos para ir e voltar (era 40)
-const BG_SCALE     := 3.6    # 400x200px * 3.6 = 1440x720 — cobre a altura exata de 1280x720
-const BG_CROP_RIGHT := 4     # colunas defeituosas na borda direita de egypt_landscape.png
+const BG_SCALE := 3.6     # faixas de 480×200 px × 3.6: altura exata de 720
+const VIEW_W   := 1280.0 / BG_SCALE   # largura visível em px da arte (~356)
 
-## A paisagem tem os morros escuros nas duas bordas (moldura), então não emenda
-## consigo mesma: em vez de rolar em loop, uma cópia só passeia devagar de um
-## lado para o outro e volta (sem emenda, sem sol duplicado).
-var _bg : Sprite2D
-var _pan_range := 0.0
+## Fundo em camadas que se repetem sozinhas na horizontal (tools/title_layers.py desenha
+## tudo com x módulo a largura, então não há emenda) e rolam sempre para a esquerda, cada
+## uma numa velocidade (parallax). Céu e sol ficam parados. Substituiu em 14/12/2026 o
+## egypt_landscape.png que ia e voltava (a imagem tinha morros nas bordas e não emendava).
+## [arquivo, velocidade em px da arte por segundo] — usuário: 40% ficou lento demais, pediu mais rápido → ~70% da 1ª versão
+const LAYERS := [
+	["title_sky", 0.0],
+	["title_clouds", 1.4],
+	["title_pyramids", 2.8],
+	["title_dunes_far", 4.2],
+	["title_dunes_near", 7.7],
+	["title_hills", 12.6],
+]
+
+var _layers: Array = []   # [Sprite2D, velocidade]
 var _t := 0.0
 
 func _ready() -> void:
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	Sfx.play_music("music_menu")   ## música calma de menu; a partida troca para "music"
 	_add_background()
 	_add_title()
 	_add_start_button()
 
 func _process(delta: float) -> void:
-	if _bg == null:
-		return
 	_t += delta
-	_bg.position.x = -_pan_range * (0.5 - 0.5 * cos(TAU * _t / PAN_PERIOD))
+	for l in _layers:
+		var s: Sprite2D = l[0]
+		var w := float(s.texture.get_width())
+		## Rolagem suave: a região anda em px inteiros da arte e o resto (fração) vira um
+		## deslocamento do sprite em px de tela. Antes só a região andava, de 3,6 em 3,6 px
+		## de tela, e nas velocidades baixas parecia travando (usuário, 14/12/2026).
+		var off := fmod(_t * float(l[1]), w)
+		var whole := floorf(off)
+		s.region_rect.position.x = whole
+		s.position.x = -roundf((off - whole) * BG_SCALE)
 
 func _add_background() -> void:
-	# Céu sólido por baixo (cor do pôr do sol egípcio)
-	var sky := ColorRect.new()
-	sky.color = Color(0.85, 0.5, 0.15)
-	sky.size  = Vector2(1280, 720)
-	add_child(sky)
-
-	var tex := load("res://backgrounds/egypt_landscape.png") as Texture2D
-	if tex == null:
-		return
-
-	_bg = Sprite2D.new()
-	_bg.texture        = tex
-	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_bg.scale          = Vector2(BG_SCALE, BG_SCALE)
-	_bg.centered       = false
-	_bg.region_enabled = true
-	_bg.region_rect    = Rect2(0, 0, tex.get_width() - BG_CROP_RIGHT, tex.get_height())
-	add_child(_bg)
-	_pan_range = maxf(0.0, _bg.region_rect.size.x * BG_SCALE - 1280.0)
+	for d in LAYERS:
+		var tex := load("res://backgrounds/%s.png" % d[0]) as Texture2D
+		if tex == null:
+			continue
+		var s := Sprite2D.new()
+		s.texture        = tex
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		s.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+		s.scale          = Vector2(BG_SCALE, BG_SCALE)
+		s.centered       = false
+		s.region_enabled = true
+		s.region_rect    = Rect2(0, 0, ceilf(VIEW_W) + 1.0, tex.get_height())
+		add_child(s)
+		_layers.append([s, d[1]])
 
 func _add_title() -> void:
 	var title := Label.new()
-	title.text                     = "A  M Ú M I A"
+	title.text                     = "HORDAS DO DESERTO"
 	title.horizontal_alignment     = HORIZONTAL_ALIGNMENT_CENTER
 	title.size                     = Vector2(1280, 100)
 	title.position                 = Vector2(0, 180)
@@ -58,7 +70,7 @@ func _add_title() -> void:
 	add_child(title)
 
 	var sub := Label.new()
-	sub.text                   = "Sobreviva às hordas de Imhotep"
+	sub.text                   = "Quanto tempo você aguenta?"
 	sub.horizontal_alignment   = HORIZONTAL_ALIGNMENT_CENTER
 	sub.size                   = Vector2(1280, 40)
 	sub.position               = Vector2(0, 280)
@@ -81,4 +93,5 @@ func _unhandled_input(event: InputEvent) -> void:
 		_go_to_char_select()
 
 func _go_to_char_select() -> void:
+	pass   ## sem clique no Iniciar Jogo (usuário 14/12)
 	get_tree().change_scene_to_file("res://char_select.tscn")

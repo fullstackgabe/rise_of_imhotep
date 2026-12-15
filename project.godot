@@ -10,13 +10,15 @@ config_version=5
 
 [application]
 
-config/name="Rise of Imhotep"
+config/name="Hordas do Deserto"
 run/main_scene="res://title_screen.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://icon.svg"
 
 [autoload]
 
+Sfx="*res://sfx.gd"
+OrientationHint="*res://orientation_hint.gd"
 PlayerStats="*res://player_stats.gd"
 
 [display]
