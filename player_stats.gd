@@ -19,7 +19,7 @@ func reset() -> void:
 	speed      = Balance.f("speed")
 	bullet_dmg = Balance.i("bullet_dmg")
 	resistance = Balance.i("resistance")
-	fire_rate  = 1.0 / Balance.f("shots")
+	fire_rate  = Balance.f("fire_rate")
 	regen_hp   = Balance.i("regen_hp")
 	regen_rate = Balance.f("regen_rate")
 	picks      = {}

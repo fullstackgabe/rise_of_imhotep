@@ -5,11 +5,9 @@ extends "res://enemy.gd"
 const BOSS_SCALE   := 2.6
 const WARN_TIME    := 0.8
 const CHARGE_TIME  := 0.7
-const CHARGE_SPEED := 720.0
 
 ## Fúria: com pouca vida fica mais rápido, investe mais vezes e avisa por menos tempo (usuário 15/12).
-## (vida em que começa e velocidade: `Balance.rage_at` e `rage_speed`)
-const RAGE_EVERY   := 1.8
+## (quando começa, velocidade e intervalos: `rage_*` em `Balance`)
 const RAGE_WARN    := 0.55
 
 ## Machadada (usuário 15/12): perto do jogador, para, levanta o machado e bate. O dano sai no quadro em
@@ -17,10 +15,8 @@ const RAGE_WARN    := 0.55
 const ATTACK_START := 105.0   # distância pé a pé para começar o golpe
 const ATTACK_REACH := 135.0   # alcance da lâmina na hora do dano
 const ATTACK_ARC   := 0.25    # cosseno mínimo entre o golpe e o jogador (~75° para cada lado)
-const RAGE_ATTACK  := 0.67    # na fúria, o tempo entre golpes (`Balance.boss_attack`) cai para isto
 const ATTACK_FPS   := 8.0
 const ATTACK_HIT_FRAME := 4   # quadro em que a lâmina desce (igual em todas as direções)
-const AXE_DB       := -13.0
 const SWING_LEAD   := 0.2     # o assobio do machado começa antes do impacto
 
 enum State { CHASE, WARN, CHARGE, ATTACK }
@@ -57,7 +53,7 @@ func _ready() -> void:
 	collision_mask  = 1 | 16
 	hp = max_hp
 	_hud_call("show_boss", [max_hp])
-	Sfx.play("boss_spawn", -8.0, 0.0)   ## grita ao aparecer
+	Sfx.play("boss_spawn", 0.0, 0.0)   ## grita ao aparecer
 
 ## Fumaça vermelha e preta subindo do corpo: só na fúria, é o sinal de que ele está nervoso (usuário 15/12).
 func _add_smoke() -> void:
@@ -150,12 +146,12 @@ func _physics_process(delta: float) -> void:
 			if _state_t <= 0.0:
 				_state = State.CHARGE
 				_state_t = CHARGE_TIME
-				Sfx.play("boss_charge", -8.0, 0.08)
+				Sfx.play("boss_charge", 0.0, 0.08)
 				$Visual.position = Vector2.ZERO
 				$Visual.scale = Vector2(0.94, 1.08)   ## esticado no salto
 				$Visual.speed_scale = 2.5
 		State.CHARGE:
-			velocity = _charge_dir * CHARGE_SPEED
+			velocity = _charge_dir * Balance.f("boss_jump")
 			move_and_slide()
 			_facing = CharacterAnim.update_anim($Visual, _charge_dir, _facing)
 			if _state_t <= 0.0:
@@ -184,7 +180,7 @@ func _contact_damage(delta: float) -> void:
 
 func _start_attack() -> void:
 	_state = State.ATTACK
-	_attack_cd = Balance.f("boss_attack") * (RAGE_ATTACK if _raging else 1.0)
+	_attack_cd = Balance.f("rage_attack" if _raging else "boss_attack")
 	_attack_rate = 1.4 if _raging else 1.0
 	_attack_t = 0.0
 	_swung = false
@@ -199,7 +195,7 @@ func _attack(delta: float) -> void:
 	var hit_at: float = ATTACK_HIT_FRAME / (ATTACK_FPS * _attack_rate)
 	if not _swung and _attack_t >= hit_at - SWING_LEAD:
 		_swung = true
-		Sfx.play("boss_axe", AXE_DB, 0.05)
+		Sfx.play("boss_axe", 0.0, 0.05)
 	if not _struck and _attack_t >= hit_at:
 		_struck = true
 		var to := _to_player()
@@ -209,21 +205,8 @@ func _attack(delta: float) -> void:
 		_state = State.CHASE
 		$Visual.speed_scale = 1.6 if _raging else 1.0
 
-## Configurações mudadas no meio da luta: a vida muda na proporção do que ele já perdeu.
-func apply_balance(before: Dictionary) -> void:
-	damage = Balance.i("boss_dmg")
-	speed_multiplier = Balance.f("rage_speed" if _raging else "boss_speed") / BASE_SPEED
-	if Balance.f("boss_hp") != before["boss_hp"]:
-		hp = maxi(1, roundi(float(hp) / max_hp * Balance.f("boss_hp")))
-		max_hp = Balance.i("boss_hp")
-		_hud_call("show_boss", [max_hp])
-		_hud_call("set_boss_hp", [hp])
-		if _raging:
-			_hud_call("boss_rage", [])
-
 func _charge_every() -> float:
-	var every := Balance.f("boss_charge")
-	return minf(every, RAGE_EVERY) if _raging else every
+	return Balance.f("rage_charge" if _raging else "boss_charge")
 
 func _start_warn() -> void:
 	var player = get_tree().get_first_node_in_group("player")
@@ -294,7 +277,7 @@ func _start_rage() -> void:
 	_smoke.speed_scale = 1.6
 	_smoke.emitting = true
 	_hud_call("boss_rage", [])
-	Sfx.play("boss_rage", -7.0, 0.0)
+	Sfx.play("boss_rage", 0.0, 0.0)
 
 func _die() -> void:
 	if _dying:
@@ -308,7 +291,7 @@ func _die() -> void:
 	$CollisionShape2D.set_deferred("disabled", true)
 	$HitArea/AreaShape.set_deferred("disabled", true)
 	_hud_call("hide_boss", [])
-	Sfx.play("boss_die", -3.5, 0.0)
+	Sfx.play("boss_die", 0.0, 0.0)
 	_death_animation()
 
 ## Morte: grita tremendo e piscando, se desfaz de cima para baixo em cinza negra e estoura em areia.

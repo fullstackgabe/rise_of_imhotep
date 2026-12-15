@@ -64,9 +64,10 @@ func _process(delta: float) -> void:
 
 func _on_draw() -> void:
 	if _ripple > 0.0:
-		_canvas.draw_arc(_ripple_pos, 14.0 + (1.0 - _ripple) * 22.0, 0.0, TAU, 32, Color(1, 0.9, 0.6, _ripple), 3.0)
+		_canvas.draw_arc(_ripple_pos, 14.0 + (1.0 - _ripple) * 22.0, 0.0, TAU, 32, Color(1, 1, 1, _ripple * 0.5), 3.0)
 	if not _active:
 		return
-	_canvas.draw_circle(_base, BASE_R, Color(0, 0, 0, 0.25))
-	_canvas.draw_arc(_base, BASE_R, 0.0, TAU, 48, Color(1, 0.9, 0.6, 0.6), 3.0)
-	_canvas.draw_circle(_knob, KNOB_R, Color(1, 0.9, 0.6, 0.55))
+	## branco meio transparente, para não tampar o jogo (usuário 15/12)
+	_canvas.draw_circle(_base, BASE_R, Color(1, 1, 1, 0.12))
+	_canvas.draw_arc(_base, BASE_R, 0.0, TAU, 48, Color(1, 1, 1, 0.35), 3.0)
+	_canvas.draw_circle(_knob, KNOB_R, Color(1, 1, 1, 0.4))

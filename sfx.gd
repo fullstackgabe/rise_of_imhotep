@@ -5,7 +5,6 @@ extends Node
 
 const POOL_SIZE := 16
 const MIN_GAP := 0.05           # s mínimos entre duas vezes o mesmo som
-const MUSIC_DB := -14.0
 
 var _players: Array[AudioStreamPlayer] = []
 var _cache := {}
@@ -18,6 +17,14 @@ var _mute_btn: Button
 
 const SETTINGS := "user://audio.cfg"
 
+## som -> chave do volume dele em `Balance` (aba Sons das configurações)
+const VOLUME_KEY := {
+	"shoot": "snd_shoot", "enemy_hit": "snd_hit", "enemy_die": "snd_die",
+	"player_hurt": "snd_hurt", "player_hurt_f": "snd_hurt", "level_up": "snd_level", "explosion": "snd_bomb",
+	"boss_spawn": "snd_boss_in", "boss_charge": "snd_boss_jump", "boss_axe": "snd_boss_axe", "boss_rage": "snd_boss_rage", "boss_die": "snd_boss_die",
+}
+var _sample_t := 0.0   # s até parar o vento da amostra
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS   ## toca com o jogo pausado (modais, game over)
 	for i in POOL_SIZE:
@@ -25,7 +32,6 @@ func _ready() -> void:
 		add_child(p)
 		_players.append(p)
 	_music = AudioStreamPlayer.new()
-	_music.volume_db = MUSIC_DB
 	add_child(_music)
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS) == OK:
@@ -93,7 +99,8 @@ func _stream(name: String) -> AudioStream:
 		_cache[name] = load("res://sfx/%s.wav" % name)
 	return _cache[name]
 
-func play(name: String, volume_db := 0.0, pitch_jitter := 0.06) -> void:
+## O volume vem de `Balance`; `extra_db` soma a ele (a rajada abaixa o tiro).
+func play(name: String, extra_db := 0.0, pitch_jitter := 0.06) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	if now - float(_last.get(name, -1.0)) < MIN_GAP:
 		return
@@ -101,11 +108,43 @@ func play(name: String, volume_db := 0.0, pitch_jitter := 0.06) -> void:
 	var p := _players[_next]
 	_next = (_next + 1) % POOL_SIZE
 	p.stream = _stream(name)
-	p.volume_db = volume_db
+	p.volume_db = extra_db + volume(VOLUME_KEY.get(name, ""))
 	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	p.play()
 
+## Volume real em dB do som, já com o geral; no mínimo das configurações fica mudo.
+func volume(key: String) -> float:
+	var db := 0.0
+	for k in ["snd_all", key]:
+		if k:
+			if Balance.f(k) <= Balance.SPEC[k][2]:
+				return -80.0
+			db += Balance.f(k)
+	return db
+
+func update_music_volume() -> void:
+	_music.volume_db = volume("snd_music")
+
+## Toca uma amostra do volume mudado (a música já está tocando na tela; o vento sopra 2 s).
+func sample(key: String) -> void:
+	if key == "snd_wind":
+		if _wind == null or not _wind.playing:
+			play_wind()
+		set_wind(1.0)
+		_sample_t = 2.0
+	elif key == "snd_all":
+		play("shoot", 0.0, 0.0)
+	elif VOLUME_KEY.find_key(key):
+		play(VOLUME_KEY.find_key(key), 0.0, 0.0)
+
+func _process(delta: float) -> void:
+	if _sample_t > 0.0:
+		_sample_t -= delta
+		if _sample_t <= 0.0:
+			stop_wind()
+
 func play_music(name := "music") -> void:
+	update_music_volume()
 	if _music.playing and _music.stream == _stream(name):
 		return
 	var s := _stream(name) as AudioStreamWAV
@@ -115,13 +154,13 @@ func play_music(name := "music") -> void:
 	_music.play()
 
 ## Vento de fundo da partida; `wind.gd` manda a força da rajada (0 a 1).
-const WIND_DB    := -9.0    # na rajada forte
-const WIND_RANGE := 9.0     # dB a menos na calmaria
+const WIND_RANGE := 9.0     # dB a menos na calmaria; na rajada forte, o volume cheio
 
 func play_wind() -> void:
 	var s := _stream("wind") as AudioStreamWAV
 	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
 	s.loop_end = int(s.get_length() * s.mix_rate)
+	_sample_t = 0.0
 	if _wind == null:
 		_wind = AudioStreamPlayer.new()
 		add_child(_wind)
@@ -131,7 +170,7 @@ func play_wind() -> void:
 
 func set_wind(gust: float) -> void:
 	if _wind:
-		_wind.volume_db = WIND_DB - WIND_RANGE * (1.0 - gust)
+		_wind.volume_db = volume("snd_wind") - WIND_RANGE * (1.0 - gust)
 
 func stop_wind() -> void:
 	if _wind:

@@ -70,7 +70,7 @@ func _add_title() -> void:
 	add_child(title)
 
 	var sub := Label.new()
-	sub.text                   = "Sobreviva às 10 hordas e derrote o Anúbis"
+	sub.text                   = "Você abriu a tumba. Agora aguente."
 	sub.horizontal_alignment   = HORIZONTAL_ALIGNMENT_CENTER
 	sub.size                   = Vector2(1280, 40)
 	sub.position               = Vector2(0, 280)
@@ -81,20 +81,33 @@ func _add_title() -> void:
 	sub.add_theme_constant_override("outline_size", 8)
 	add_child(sub)
 
+var _start_btn: Button
+
+## Nada vem selecionado (usuário 15/12): a primeira seta/direcional marca "Iniciar jogo"; Enter ou
+## confirmar sem nada marcado já inicia.
+func _unhandled_input(event: InputEvent) -> void:
+	if get_viewport().gui_get_focus_owner() != null:
+		return
+	if event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+		get_viewport().set_input_as_handled()
+		_start_btn.grab_focus()
+	elif event.is_action_pressed("ui_accept"):
+		_go_to_char_select()
+
 func _add_start_button() -> void:
-	var start := _menu_button("INICIAR JOGO", 400, 28, _go_to_char_select)
-	var config := _menu_button("CONFIGURAÇÕES", 476, 20, _go_to_settings)
+	var start := _menu_button("INICIAR JOGO", 400, _go_to_char_select)
+	var config := _menu_button("CONFIGURAÇÕES", 476, _go_to_settings)
 	for side in [SIDE_TOP, SIDE_BOTTOM]:   ## sem pai Control o Godot não acha o vizinho sozinho
 		start.set_focus_neighbor(side, start.get_path_to(config))
 		config.set_focus_neighbor(side, config.get_path_to(start))
-	start.grab_focus()   ## teclado/controle: cima/baixo escolhe, Enter/confirmar abre
+	_start_btn = start
 
-func _menu_button(text: String, y: float, font: int, action: Callable) -> Button:
+func _menu_button(text: String, y: float, action: Callable) -> Button:
 	var btn := Button.new()
 	btn.text     = text
-	btn.size     = Vector2(220, 60)
-	btn.position = Vector2(530, y)
-	btn.add_theme_font_size_override("font_size", font)
+	btn.size     = Vector2(250, 60)
+	btn.position = Vector2(515, y)
+	btn.add_theme_font_size_override("font_size", 24)
 	Styles.gold_button(btn, Color(0.7, 0.5, 0.1), Color(0.9, 0.65, 0.15))
 	btn.add_theme_color_override("font_focus_color", Color(0.05, 0.03, 0.01))
 	btn.add_theme_stylebox_override("focus", Styles.bordered(Color(0, 0, 0, 0), Color(1, 0.95, 0.75), 6, 3))

@@ -212,13 +212,13 @@ func take_damage(amount: int = 1) -> void:
 	hp -= amount
 	_flash()
 	if hp > 0:
-		Sfx.play("enemy_hit", -12.0)   ## mais suave (usuário 14/12)
+		Sfx.play("enemy_hit")   ## mais suave (usuário 14/12)
 	if hp <= 0:
 		_die()
 
 func _die() -> void:
 	_dying = true
-	Sfx.play("enemy_die", -11.0, 0.15)   ## sopro de areia, suave (de volta a pedido, 14/12)
+	Sfx.play("enemy_die", 0.0, 0.15)   ## sopro de areia, suave (de volta a pedido, 14/12)
 	remove_from_group("enemy")
 	set_physics_process(false)
 	$CollisionShape2D.set_deferred("disabled", true)

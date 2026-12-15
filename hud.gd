@@ -27,7 +27,7 @@ func _ready() -> void:
 	_style_info_labels()
 	_update_hp()
 	_update_xp()
-	add_child(preload("res://settings_button.gd").new())
+	add_child(preload("res://exit_button.gd").new())
 	_start_at_level.call_deferred(Balance.i("start_level"))
 
 # --- Estilo das barras de HP e XP ---
@@ -54,12 +54,6 @@ func take_damage(amount: int) -> void:
 
 func heal(amount: int) -> void:
 	hp = min(int(hp_bar.max_value), hp + amount)
-	_update_hp()
-
-## Mudou a vida inicial nas configurações no meio da partida.
-func change_max_hp(diff: int) -> void:
-	hp_bar.max_value = maxi(1, int(hp_bar.max_value) + diff)
-	hp = clampi(hp + maxi(diff, 0), 1, int(hp_bar.max_value))
 	_update_hp()
 
 func add_max_hp(amount: int) -> void:
@@ -104,7 +98,7 @@ func open_next_upgrade() -> void:
 		_pending_levels = 0   ## tudo no máximo: só o ganho automático
 		return
 	_pending_levels -= 1
-	Sfx.play("level_up", -9.0, 0.0)   ## arpejo suave (de volta a pedido, 14/12)
+	Sfx.play("level_up", 0.0, 0.0)   ## arpejo suave (de volta a pedido, 14/12)
 	modal.show_modal(level - _pending_levels)
 
 func _update_xp() -> void:
@@ -177,7 +171,8 @@ func show_toast(msg: String) -> void:
 
 func _game_over() -> void:
 	## conta a horda em que morreu, igual ao "Horda N" do topo (usuário 15/12)
-	_show_end("Você sobreviveu %d %s" % [_wave, "horda" if _wave == 1 else "hordas"])
+	_show_end("A MALDIÇÃO CONTINUA", Color.WHITE,
+		"Ela te alcançou na horda %d" % _wave if _wave < Balance.WAVES else "Ela te alcançou diante do Anúbis")
 
 ## Limpou a última horda com o Anúbis morto (usuário 15/12).
 func victory() -> void:
@@ -187,14 +182,16 @@ func victory() -> void:
 	var modal = get_tree().get_first_node_in_group("upgrade_modal")
 	if modal:
 		modal.visible = false
-	$Control/GameOver/FimLabel.text = "VITÓRIA"
-	$Control/GameOver/FimLabel.add_theme_color_override("font_color", Color(0.9, 0.75, 0.3))
-	$Control/GameOver/FimLabel.offset_left = -400.0
-	$Control/GameOver/FimLabel.offset_right = 400.0
-	_show_end("Você derrotou o Anúbis e sobreviveu às %d hordas" % _wave)
+	_show_end("MALDIÇÃO QUEBRADA", Color(0.9, 0.75, 0.3), "O deserto está em paz. Graças a você.")
 
-func _show_end(text: String) -> void:
+func _show_end(title: String, color: Color, text: String) -> void:
 	game_over.visible = true
+	var head: Label = $Control/GameOver/FimLabel
+	head.text = title
+	head.add_theme_font_size_override("font_size", 56)
+	head.add_theme_color_override("font_color", color)
+	head.offset_left = -600.0
+	head.offset_right = 600.0
 	var msg := Label.new()
 	msg.text = text
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

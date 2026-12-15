@@ -65,7 +65,7 @@ func _ready() -> void:
 	_mat.set_shader_parameter("seed", randf() * 10.0)
 	quad.material = _mat
 	add_child(quad)
-	Sfx.play("explosion", -4.0, 0.03)
+	Sfx.play("explosion", 0.0, 0.03)
 
 func _process(delta: float) -> void:
 	_t += delta

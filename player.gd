@@ -125,7 +125,7 @@ func take_hit(damage: int) -> void:
 	var effective: int = maxi(ceili(damage * Balance.pct("min_damage")), damage - PlayerStats.resistance)
 	var hud = get_tree().get_first_node_in_group("hud")
 	## "uf" grave no Jack, agudo na Nadia (usuário 14/12)
-	Sfx.play("player_hurt_f" if PlayerStats.selected_character == "evelyn" else "player_hurt", -5.5)
+	Sfx.play("player_hurt_f" if PlayerStats.selected_character == "evelyn" else "player_hurt")
 	if hud:
 		hud.take_damage(effective)
 	_do_blink()

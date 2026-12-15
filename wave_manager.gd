@@ -13,7 +13,6 @@ const MOB_BASE_SPEED  = 42.0   # px/s de uma múmia com multiplicador 1 (enemy.B
 const BossScript      := preload("res://boss.gd")
 var LAST_WAVE: int = Balance.WAVES     # horda do Anúbis: limpou, venceu o jogo (usuário 15/12)
 ## Múmias do Anúbis começam mais fracas que as da horda 9 e cada escolta nova vem mais forte (usuário 15/12)
-const ESCORT_MAX_SPEED := 220.0 # px/s
 const BURST           := 30     # quantas nascem de uma vez no início da onda
 const TRICKLE_EVERY   := 0.5    # segundos entre levas do resto da onda
 const TRICKLE_TIME    := 12.0   # o resto da onda termina de chegar em ~12 s
@@ -137,25 +136,9 @@ func _set_mob_stats() -> void:
 		return
 	var speed := Balance.f("esc_speed")
 	## teto para não passar do jogador (se a velocidade escolhida já for maior, fica nela)
-	speed_mult = minf(speed * pow(1.0 + Balance.pct("esc_speed_up"), _escort_n), maxf(ESCORT_MAX_SPEED, speed)) / MOB_BASE_SPEED
+	speed_mult = minf(speed * pow(1.0 + Balance.pct("esc_speed_up"), _escort_n), maxf(Balance.f("esc_speed_max"), speed)) / MOB_BASE_SPEED
 	damage_raw = Balance.f("esc_dmg") * pow(1.0 + Balance.pct("esc_dmg_up"), _escort_n)
 	hp_raw     = Balance.f("esc_hp") * pow(1.0 + Balance.pct("esc_hp_up"), _escort_n)
-
-## Configurações mudadas no meio da partida: vale já para as vivas (velocidade, dano e vida na proporção)
-## e para as próximas; a quantidade muda na próxima horda ou escolta.
-func apply_balance(before: Dictionary) -> void:
-	var old_hp := hp_raw
-	_set_mob_stats()
-	for e in get_tree().get_nodes_in_group("enemy"):
-		if e.is_in_group("boss"):
-			continue
-		e.speed_multiplier = speed_mult
-		e.damage = int(damage_raw)
-		if not is_equal_approx(old_hp, hp_raw):
-			e.hp = maxi(1, roundi(e.hp * hp_raw / old_hp))
-	var boss = get_tree().get_first_node_in_group("boss")
-	if boss and not boss._dying:
-		boss.apply_balance(before)
 
 func _next_escort() -> void:
 	_escort_n += 1

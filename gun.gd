@@ -64,4 +64,4 @@ func shoot() -> void:
 	get_tree().current_scene.add_child(bullet)
 	## rajada rápida soma volume: cada tiro baixa junto com o intervalo (até −6 dB)
 	var burst_db := maxf(-6.0, 10.0 * log(PlayerStats.fire_rate / 0.25) / log(10.0))
-	Sfx.play("shoot", -19.0 + burst_db)   ## "Sniper Shot Muffled" (Freesound 815477, CC0), escolha do usuário 15/12
+	Sfx.play("shoot", burst_db)   ## "Sniper Shot Muffled" (Freesound 815477, CC0), escolha do usuário 15/12

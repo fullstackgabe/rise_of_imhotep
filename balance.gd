@@ -12,16 +12,16 @@ const SPEC := {
 	"speed":         ["Velocidade", 200, 50, 600, 5, "/s"],
 	"bullet_dmg":    ["Dano do tiro", 1, 1, 100, 1, ""],
 	"resistance":    ["Proteção contra dano", 0, 0, 200, 1, ""],
-	"shots":         ["Tiros por segundo", 4.0, 0.5, 20.0, 0.5, "/s"],
+	"fire_rate":     ["Tempo entre tiros", 0.25, 0.05, 2.0, 0.01, "s"],
 	"regen_hp":      ["Cura: quanto recupera", 5, 0, 200, 1, ""],
 	"regen_rate":    ["Cura: a cada", 8.0, 0.5, 60.0, 0.5, "s"],
 	"min_damage":    ["Dano que passa da proteção", 20, 0, 100, 5, "%"],
-	"xp_kill":       ["Experiência por múmia", 10, 1, 500, 1, ""],
+	"xp_kill":       ["Experiência por inimigo", 10, 1, 500, 1, ""],
 	"xp_first":      ["Experiência para o nível 2", 60, 10, 2000, 10, ""],
 	"xp_growth":     ["Cada nível pede mais", 25, 0, 200, 5, "%"],
 
-	"start_wave":    ["Começar na horda", 1, 1, 10, 1, ""],
-	"start_level":   ["Começar no nível", 1, 1, 30, 1, ""],
+	"start_wave":    ["Horda", 1, 1, 10, 1, ""],
+	"start_level":   ["Nível do jogador", 1, 1, 30, 1, ""],
 
 	"up_speed":      ["Velocidade", [10, 12, 15], 0, 200, 1, ""],
 	"up_force":      ["Força (dano do tiro)", [1, 2, 3], 0, 100, 1, ""],
@@ -35,15 +35,15 @@ const SPEC := {
 	"auto_speed":    ["Velocidade", 2, 0, 50, 1, ""],
 	"auto_regen":    ["Cura", 1, 0, 50, 1, ""],
 
-	"mob_count":     ["Quantas na primeira horda", 16, 1, 300, 1, ""],
-	"mob_step":      ["Quantas a mais a cada horda", 16, 0, 100, 1, ""],
+	"mob_count":     ["Quantos na primeira horda", 16, 1, 300, 1, ""],
+	"mob_step":      ["Quantos a mais a cada horda", 16, 0, 100, 1, ""],
 	"mob_max":       ["Máximo em uma horda", 160, 1, 500, 10, ""],
 	"mob_speed":     ["Velocidade no começo", 59, 10, 400, 1, "/s"],
-	"mob_speed_up":  ["Mais rápidas a cada horda", 19, 0, 100, 1, "%"],
+	"mob_speed_up":  ["Mais rápidos a cada horda", 17, 0, 100, 1, "%"],
 	"mob_dmg":       ["Dano no começo", 13, 0, 500, 1, ""],
-	"mob_dmg_up":    ["Mais fortes a cada horda", 20, 0, 100, 1, "%"],
+	"mob_dmg_up":    ["Mais fortes a cada horda", 18, 0, 100, 1, "%"],
 	"mob_hp":        ["Vida no começo", 4, 1, 500, 1, ""],
-	"mob_hp_up":     ["Mais vida a cada horda", 30, 0, 100, 1, "%"],
+	"mob_hp_up":     ["Mais vida a cada horda", 27, 0, 100, 1, "%"],
 	"grenades":      ["Granadas por partida (até)", 2, 0, 8, 1, ""],
 
 	"boss_hp":       ["Vida", 2500, 100, 50000, 100, ""],
@@ -52,19 +52,38 @@ const SPEC := {
 	"boss_attack":   ["Bate com o machado a cada", 1.2, 1.0, 10.0, 0.1, "s"],
 	"boss_charge":   ["Salta a cada", 3.5, 0.5, 30.0, 0.5, "s"],
 	"rage_at":       ["Fica furioso quando a vida chega a", 40, 0, 100, 5, "%"],
-	"rage_speed":    ["Velocidade furioso", 215, 20, 600, 5, "/s"],
-	"esc_count":     ["Quantas vêm com ele", 35, 1, 300, 1, ""],
-	"esc_step":      ["Quantas a mais a cada reforço", 10, 0, 100, 1, ""],
+	"boss_jump":     ["Velocidade do salto", 720, 100, 2000, 10, "/s"],
+	"rage_speed":    ["Furioso: velocidade", 215, 20, 600, 5, "/s"],
+	"rage_attack":   ["Furioso: bate a cada", 0.8, 0.5, 10.0, 0.1, "s"],
+	"rage_charge":   ["Furioso: salta a cada", 1.8, 0.5, 30.0, 0.1, "s"],
+	"esc_count":     ["Quantos vêm com ele", 35, 1, 300, 1, ""],
+	"esc_step":      ["Quantos a mais a cada reforço", 10, 0, 100, 1, ""],
 	"esc_speed":     ["Velocidade", 180, 10, 400, 5, "/s"],
-	"esc_speed_up":  ["Mais rápidas a cada reforço", 5, 0, 100, 1, "%"],
+	"esc_speed_up":  ["Mais rápidos a cada reforço", 5, 0, 100, 1, "%"],
+	"esc_speed_max": ["Velocidade máxima", 220, 10, 600, 5, "/s"],
 	"esc_dmg":       ["Dano", 48, 0, 500, 1, ""],
 	"esc_dmg_up":    ["Mais fortes a cada reforço", 15, 0, 100, 1, "%"],
 	"esc_hp":        ["Vida", 26, 1, 500, 1, ""],
 	"esc_hp_up":     ["Mais vida a cada reforço", 25, 0, 100, 1, "%"],
 	"esc_grenade":   ["Chance de vir granada", 60, 0, 100, 5, "%"],
+
+	## volume real de cada som em dB, usado por `Sfx`; no mínimo fica mudo
+	"snd_all":       ["Volume geral", 0.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_music":     ["Música", -14.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_wind":      ["Vento", -13.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_shoot":     ["Tiro", -19.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_hit":       ["Tiro acertando", -12.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_die":       ["Inimigo morrendo", -11.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_hurt":      ["Jogador levando dano", -5.5, -40.0, 12.0, 0.5, "dB"],
+	"snd_level":     ["Subir de nível", -9.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_bomb":      ["Explosão da granada", -4.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_boss_in":   ["Chegando", -8.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_boss_jump": ["Saltando", -8.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_boss_axe":  ["Machado", -13.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_boss_rage": ["Ficando furioso", -7.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_boss_die":  ["Morrendo", -3.5, -40.0, 12.0, 0.5, "dB"],
 }
 
-var show_all := false   # tela de configurações mostrando também os ajustes finos
 var _changed := {}   # "chave:faixa" -> valor diferente do padrão
 
 func _ready() -> void:
@@ -104,13 +123,6 @@ func is_changed(key: String, tier := 0) -> bool:
 func any_changed() -> bool:
 	return not _changed.is_empty()
 
-## Valores atuais (1ª faixa), para comparar depois de mexer no meio da partida.
-func snapshot() -> Dictionary:
-	var out := {}
-	for key in SPEC:
-		out[key] = f(key)
-	return out
-
 func reset_all() -> void:
 	_changed.clear()
 	save_file()
@@ -119,16 +131,12 @@ func save_file() -> void:
 	var cfg := ConfigFile.new()
 	for id in _changed:
 		cfg.set_value("balance", id.replace(":", "/"), _changed[id])
-	cfg.set_value("tela", "tudo", show_all)
 	cfg.save(PATH)
 
 func load_file() -> void:
 	_changed.clear()
 	var cfg := ConfigFile.new()
-	if cfg.load(PATH) != OK:
-		return
-	show_all = cfg.get_value("tela", "tudo", false) == true
-	if not cfg.has_section("balance"):
+	if cfg.load(PATH) != OK or not cfg.has_section("balance"):
 		return
 	for id in cfg.get_section_keys("balance"):
 		var part: PackedStringArray = id.split("/")
