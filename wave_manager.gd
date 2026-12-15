@@ -92,7 +92,7 @@ func _spawn_grenade() -> void:
 	if is_instance_valid(_grenade):
 		return   ## a anterior ainda está no mapa
 	_grenade = GrenadeScript.new()
-	_grenade.z_index = 1
+	## z 0: no chão, embaixo de quem passa
 	_grenade.position = _free_spot(spawn_point_near_player())
 	get_parent().add_child(_grenade)
 

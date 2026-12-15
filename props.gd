@@ -31,7 +31,35 @@ const LAYER_WATER := 16
 
 const PYRAMID := preload("res://props/pyramid.png")
 const PALM    := preload("res://props/palm.png")
-const OASIS   := preload("res://props/oasis.png")
+const OASIS   := preload("res://props/oasis.png")        ## tools/oasis.py
+const OASIS_MASK := preload("res://props/oasis_mask.png")   ## contorno da água + margem, só para a colisão
+
+## Água viva: linhas balançando 1 pixel da arte e reflexos que correm e somem. Só mexe nos pixels de água.
+const WATER := "
+shader_type canvas_item;
+bool is_water(vec4 c) { return c.a > 0.5 && c.b > c.r + 0.06; }
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.5); }
+void fragment() {
+	vec2 size = 1.0 / TEXTURE_PIXEL_SIZE;
+	vec2 px = floor(UV * size);
+	vec4 c = texture(TEXTURE, UV);
+	if (is_water(c)) {
+		float sway = floor(sin(px.y * 0.55 + floor(TIME * 5.0) * 0.4) * 1.4 + 0.5);
+		vec4 s = texture(TEXTURE, UV + vec2(sway, 0.0) * TEXTURE_PIXEL_SIZE);
+		if (is_water(s)) c = s;
+		float row = hash(vec2(px.y, 3.0));
+		float x = px.x + floor(TIME * mix(2.0, 5.0, row)) + row * 90.0;
+		float seg = floor(x / 22.0);
+		float at = x - seg * 22.0;
+		float len = 3.0 + floor(hash(vec2(seg, px.y)) * 6.0);
+		float life = sin(TIME * 1.1 + hash(vec2(seg, px.y + 7.0)) * 6.28);
+		vec4 above = texture(TEXTURE, UV - vec2(0.0, 4.0) * TEXTURE_PIXEL_SIZE);
+		if (hash(vec2(px.y, seg + 1.0)) > 0.80 && at < len && life > 0.0 && is_water(above))
+			c.rgb = (at < 1.0 || at >= len - 1.0 || life < 0.35) ? mix(c.rgb, vec3(0.56, 0.84, 0.78), 0.45) : vec3(0.66, 0.89, 0.82);
+	}
+	COLOR = c;
+}"
+static var _water_mat: ShaderMaterial
 
 var _chunks: Dictionary = {}   ## Vector2i -> Node2D
 
@@ -120,7 +148,7 @@ func _body(base: Vector2, layer: int) -> StaticBody2D:
 	return b
 
 ## Sprite com a base (pé) da imagem no ponto `base`.
-func _sprite(b: StaticBody2D, tex: Texture2D, scale_k: float, base_px: float) -> void:
+func _sprite(b: StaticBody2D, tex: Texture2D, scale_k: float, base_px: float) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture        = tex
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -128,6 +156,7 @@ func _sprite(b: StaticBody2D, tex: Texture2D, scale_k: float, base_px: float) ->
 	s.centered       = false
 	s.position = Vector2(-tex.get_width() * scale_k / 2.0, SORT_LIFT - base_px * scale_k)
 	b.add_child(s)
+	return s
 
 ## Polígonos de colisão tirados dos pixels da textura que passam no `keep(cor, y, topo, altura)`.
 ## Calculados uma vez por textura (cache) e posicionados como o sprite (`_sprite`).
@@ -285,10 +314,14 @@ func _oasis(base: Vector2) -> Node2D:
 	var b := _body(base, LAYER_WATER)
 	b.z_index = 0
 	b.z_as_relative = false   ## sempre embaixo dos personagens (eles estão em z 1)
-	_sprite(b, OASIS, K, OASIS.get_height() / 2.0)
+	if _water_mat == null:
+		_water_mat = ShaderMaterial.new()
+		_water_mat.shader = Shader.new()
+		_water_mat.shader.code = WATER
+	_sprite(b, OASIS, K, OASIS.get_height() / 2.0).material = _water_mat
 	## Colisão no contorno de verdade da água + margem de terra (usuário 14/12/2026: o jogador
 	## pisava na borda e entrava no lago com a caixa retangular). Areia, arbustos e pedrinhas ficam livres.
-	_mask_shapes(b, OASIS, K, OASIS.get_height() / 2.0, "oasis", func(c: Color, _y: int, _top: int, _h: int) -> bool:
+	_mask_shapes(b, OASIS_MASK, K, OASIS_MASK.get_height() / 2.0, "oasis", func(c: Color, _y: int, _top: int, _h: int) -> bool:
 		var water := c.b > c.r + 0.06
 		var bank := c.r < 0.66 and c.r > c.g and c.g > c.b and c.g < 0.5   ## terra molhada marrom (a areia é mais clara)
 		return water or bank)
