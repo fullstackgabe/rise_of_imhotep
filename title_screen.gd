@@ -70,28 +70,40 @@ func _add_title() -> void:
 	add_child(title)
 
 	var sub := Label.new()
-	sub.text                   = "Quanto tempo você aguenta?"
+	sub.text                   = "Sobreviva às 10 hordas e derrote o Anúbis"
 	sub.horizontal_alignment   = HORIZONTAL_ALIGNMENT_CENTER
 	sub.size                   = Vector2(1280, 40)
 	sub.position               = Vector2(0, 280)
 	sub.add_theme_font_size_override("font_size", 22)
 	sub.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75))
+	## contorno: sem ele a frase some quando as pirâmides passam atrás (usuário 15/12)
+	sub.add_theme_color_override("font_outline_color", Color(0.2, 0.08, 0.04))
+	sub.add_theme_constant_override("outline_size", 8)
 	add_child(sub)
 
 func _add_start_button() -> void:
-	var btn := Button.new()
-	btn.text     = "INICIAR JOGO"
-	btn.size     = Vector2(220, 60)
-	btn.position = Vector2(530, 400)
-	btn.add_theme_font_size_override("font_size", 28)
-	Styles.gold_button(btn, Color(0.7, 0.5, 0.1), Color(0.9, 0.65, 0.15))
-	btn.pressed.connect(_go_to_char_select)
-	add_child(btn)
+	var start := _menu_button("INICIAR JOGO", 400, 28, _go_to_char_select)
+	var config := _menu_button("CONFIGURAÇÕES", 476, 20, _go_to_settings)
+	for side in [SIDE_TOP, SIDE_BOTTOM]:   ## sem pai Control o Godot não acha o vizinho sozinho
+		start.set_focus_neighbor(side, start.get_path_to(config))
+		config.set_focus_neighbor(side, config.get_path_to(start))
+	start.grab_focus()   ## teclado/controle: cima/baixo escolhe, Enter/confirmar abre
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_accept"):
-		_go_to_char_select()
+func _menu_button(text: String, y: float, font: int, action: Callable) -> Button:
+	var btn := Button.new()
+	btn.text     = text
+	btn.size     = Vector2(220, 60)
+	btn.position = Vector2(530, y)
+	btn.add_theme_font_size_override("font_size", font)
+	Styles.gold_button(btn, Color(0.7, 0.5, 0.1), Color(0.9, 0.65, 0.15))
+	btn.add_theme_color_override("font_focus_color", Color(0.05, 0.03, 0.01))
+	btn.add_theme_stylebox_override("focus", Styles.bordered(Color(0, 0, 0, 0), Color(1, 0.95, 0.75), 6, 3))
+	btn.pressed.connect(action)
+	add_child(btn)
+	return btn
+
+func _go_to_settings() -> void:
+	get_tree().change_scene_to_file("res://settings_screen.tscn")
 
 func _go_to_char_select() -> void:
-	pass   ## sem clique no Iniciar Jogo (usuário 14/12)
 	get_tree().change_scene_to_file("res://char_select.tscn")

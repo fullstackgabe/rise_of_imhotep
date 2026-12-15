@@ -19,9 +19,9 @@ var _damage_cooldown  := 0.0
 var _player_in_area   := false
 
 const DAMAGE_INTERVAL := 1.0
-const DETOUR_TIME     := 0.6
-var _detour_dir := Vector2.ZERO
-var _detour_t   := 0.0
+const MUMMY_LAYER     := 8
+const GHOST_TIME      := 1.5
+var _ghost_t := 0.0    ## > 0: atravessando as outras múmias para desencalhar
 ## Mapa infinito: múmia que ficou muito para trás reaparece em volta do jogador.
 const RELOCATE_DIST := 1050.0   ## era 1400: correndo, a múmia ficava entre 900 e 1400 px, fora da tela, e a horda nunca acabava (usuário 14/12)
 const STUCK_LIMIT := 1.0     ## s quase parada querendo andar = presa num obstáculo (usuário 14/12)
@@ -32,6 +32,7 @@ func _ready() -> void:
 	scale = Vector2(1.7, 1.7)
 	_setup_animations()
 	$Visual.play("idle_south")
+	_path_timer = randf() * PATH_REFRESH   ## espalha os cálculos de rota entre os quadros
 	$HitArea.body_exited.connect(_on_hit_area_body_exited)
 
 # --- Animações ---
@@ -68,7 +69,7 @@ func _add_walk_anim(sf: SpriteFrames, dir: String) -> void:
 	if not loaded:
 		sf.add_frame("walk_" + dir, load("res://characters/mummy/%s.png" % src_dir))
 
-# --- Movimento (reto até o jogador; ver map.find_path) ---
+# --- Movimento (contorna o cenário; ver map.find_path) ---
 
 func _physics_process(delta: float) -> void:
 	if _dying:
@@ -78,16 +79,59 @@ func _physics_process(delta: float) -> void:
 		_path_timer = 0.0
 		_refresh_path()
 	_follow_path()
+	_contact_damage(delta)
 
-	# Dano contínuo enquanto player está dentro da HitArea
-	if _player_in_area:
-		_damage_cooldown -= delta
-		if _damage_cooldown <= 0.0:
-			var player = get_tree().get_first_node_in_group("player")
-			if is_instance_valid(player) and not player.is_blinking:
-				player.take_hit(damage)
-				_damage_cooldown = DAMAGE_INTERVAL
-			# se ainda está piscando, não reseta — checa de novo no próximo frame
+## Bate quando está ao alcance (medido de pé a pé), uma vez por DAMAGE_INTERVAL. Precisa ficar
+## WINDUP s ao alcance antes: passar correndo por ela não machuca.
+const WINDUP := 0.25
+var _reach_t := 0.0
+
+func _contact_damage(delta: float) -> void:
+	_damage_cooldown -= delta
+	_reach_t = _reach_t + delta if _touching() else 0.0
+	if _damage_cooldown > 0.0 or _reach_t < WINDUP:
+		return
+	var player = get_tree().get_first_node_in_group("player")
+	if not player.is_blinking:
+		player.take_hit(damage)
+		_damage_cooldown = DAMAGE_INTERVAL
+		_lunge(_to_player().normalized())
+
+## Cerca o jogador o mais perto que o cano (~69 px) encosta sem varar, nunca em cima dele: colada, a bala nascia
+## depois dela e atravessava (usuário 15/12). `side_dist` = raio do cerco; `reach` = alcance do golpe.
+var side_dist := 72.0
+var reach     := 94.0
+
+## Vetor dos pés dela aos pés do jogador.
+func _to_player() -> Vector2:
+	var player = get_tree().get_first_node_in_group("player")
+	if player == null:
+		return Vector2.INF
+	return player.get_node("CollisionShape2D").global_position - $CollisionShape2D.global_position
+
+func _touching() -> bool:
+	return _to_player().length() <= reach
+
+## Já está na beira do cerco. As de trás continuam empurrando: ficam amontoadas (estilo Vampire Survivors).
+func _in_place() -> bool:
+	var dist := _to_player().length()
+	return dist <= side_dist + 3.0 and dist >= side_dist - WAYPOINT_THRESHOLD
+
+## Lugar no cerco: do lado de onde ela vem; se ali tiver obstáculo, o ângulo livre mais próximo.
+func _side_spot(player_feet: Vector2, map: Node) -> Vector2:
+	var d := _to_player()
+	var ang := (-d).angle() if d.length() > 6.0 else float(get_instance_id() % 628) / 100.0
+	for turn in [0.0, 0.5, -0.5, 1.0, -1.0, 1.6, -1.6, 2.4, -2.4]:
+		var spot: Vector2 = player_feet + Vector2.from_angle(ang + turn) * side_dist
+		if not map.is_blocked(spot):
+			return spot
+	return player_feet
+
+## Bote na direção do jogador na hora do golpe.
+func _lunge(dir: Vector2) -> void:
+	var tw := create_tween()
+	tw.tween_property($Visual, "position", dir * 12.0, 0.08)
+	tw.tween_property($Visual, "position", Vector2.ZERO, 0.16)
 
 func _refresh_path() -> void:
 	var player = get_tree().get_first_node_in_group("player")
@@ -98,60 +142,53 @@ func _refresh_path() -> void:
 		var wm = get_tree().get_first_node_in_group("wave_manager")
 		if wm:
 			global_position = wm._free_spot(wm.ahead_point())   ## reaparece na FRENTE de quem está correndo, em lugar livre
-	var new_path = map.find_path(global_position, player.global_position)
+	## a rota é dos pés (onde fica a colisão), de pé a pé; volta para a posição do nó
+	var feet: Vector2 = $CollisionShape2D.position * scale
+	var player_feet: Vector2 = player.get_node("CollisionShape2D").global_position
+	var new_path: PackedVector2Array = Transform2D(0.0, -feet) * map.find_path(global_position + feet, _side_spot(player_feet, map))
 	if not new_path.is_empty():
 		_path       = new_path
 		_path_index = 1
 
 func _follow_path() -> void:
-	if _path.is_empty() or _path_index >= _path.size():
+	if _in_place() or _path.is_empty() or _path_index >= _path.size():
 		velocity = Vector2.ZERO
 		move_and_slide()
+		if _touching():
+			var d := _to_player()
+			if absf(d.x) > absf(d.y):
+				_facing = "east" if d.x > 0.0 else "west"
+			else:
+				_facing = "south" if d.y > 0.0 else "north"
 		_facing = CharacterAnim.update_anim($Visual, Vector2.ZERO, _facing)
 		$Visual.flip_h = (_facing == "east")
 		return
 
 	var to_next := _path[_path_index] - global_position
-	if to_next.length() < WAYPOINT_THRESHOLD:
+	var last := _path_index == _path.size() - 1
+	if to_next.length() < (4.0 if last else WAYPOINT_THRESHOLD):
 		_path_index += 1
 
 	var want := to_next.normalized()
-	if _detour_t > 0.0:
-		_detour_t -= get_physics_process_delta_time()
-		want = (want * 0.3 + _detour_dir).normalized()
 	var vel := want * BASE_SPEED * speed_multiplier
 	velocity = vel
 	var before := global_position
 	move_and_slide()
-	_check_blocked(to_next.normalized())
 	_check_stuck(before, vel)
 	_facing = CharacterAnim.update_anim($Visual, vel, _facing)
 	$Visual.flip_h = (_facing == "east")
 
-## Bateu num objeto do cenário (pirâmide, palmeira, oásis): contorna por um tempo,
-## andando de lado para o lado mais próximo da borda do obstáculo.
-func _check_blocked(goal_dir: Vector2) -> void:
-	if _detour_t > 0.0:
-		return
-	for i in get_slide_collision_count():
-		var col := get_slide_collision(i)
-		if not (col.get_collider() is StaticBody2D):
-			continue
-		var n := col.get_normal()
-		if n.dot(goal_dir) > -0.3:
-			continue   ## raspando de lado: o próprio slide já contorna
-		var side := n.orthogonal()
-		var to_obstacle: Vector2 = (col.get_collider() as Node2D).global_position - global_position
-		if side.dot(to_obstacle) > 0.0:
-			side = -side
-		_detour_dir = side
-		_detour_t   = DETOUR_TIME
-		return
-
-## Presa (encalhada num canto do oásis/pirâmide/palmeira): longe do jogador reaparece em lugar
-## livre fora da tela; perto, contorna pelo outro lado por mais tempo.
+## Rede de segurança: 1 s quase parada querendo andar. Longe do jogador reaparece em lugar livre fora
+## da tela; perto, atravessa as outras múmias por um tempo (era o amontoado que prendia).
 func _check_stuck(before: Vector2, vel: Vector2) -> void:
 	var dt := get_physics_process_delta_time()
+	if _ghost_t > 0.0:
+		_ghost_t -= dt
+		if _ghost_t <= 0.0:
+			collision_mask |= MUMMY_LAYER
+	if _to_player().length() < 170.0:
+		_stuck_t = 0.0   ## fila em volta do jogador: parada é normal
+		return
 	if global_position.distance_to(before) < vel.length() * dt * 0.25:
 		_stuck_t += dt
 	else:
@@ -163,9 +200,9 @@ func _check_stuck(before: Vector2, vel: Vector2) -> void:
 	var wm = get_tree().get_first_node_in_group("wave_manager")
 	if player and wm and global_position.distance_to(player.global_position) > 700.0:
 		global_position = wm._free_spot(wm.spawn_point_near_player())
-	else:
-		_detour_dir = -_detour_dir if _detour_dir != Vector2.ZERO else vel.normalized().orthogonal()
-		_detour_t = DETOUR_TIME * 2.0
+	elif collision_mask & MUMMY_LAYER:
+		collision_mask &= ~MUMMY_LAYER
+		_ghost_t = GHOST_TIME
 
 # --- Vida e dano ---
 
@@ -175,13 +212,13 @@ func take_damage(amount: int = 1) -> void:
 	hp -= amount
 	_flash()
 	if hp > 0:
-		Sfx.play("enemy_hit", -14.0)   ## mais suave (usuário 14/12)
+		Sfx.play("enemy_hit", -12.0)   ## mais suave (usuário 14/12)
 	if hp <= 0:
 		_die()
 
 func _die() -> void:
 	_dying = true
-	Sfx.play("enemy_die", -12.0, 0.15)   ## sopro de areia, suave (de volta a pedido, 14/12)
+	Sfx.play("enemy_die", -11.0, 0.15)   ## sopro de areia, suave (de volta a pedido, 14/12)
 	remove_from_group("enemy")
 	set_physics_process(false)
 	$CollisionShape2D.set_deferred("disabled", true)
@@ -193,7 +230,7 @@ func _die() -> void:
 
 	var hud = get_tree().get_first_node_in_group("hud")
 	if hud:
-		hud.add_xp(PlayerStats.XP_PER_KILL)
+		hud.add_xp(Balance.i("xp_kill"))
 
 	## vira areia (14/12): o efeito copia o quadro atual e fica no lugar enquanto a múmia some
 	var fx := preload("res://sand_death.gd").new()
@@ -206,11 +243,22 @@ func _flash() -> void:
 	if _is_flashing:
 		return
 	_is_flashing = true
-	modulate = Color(1, 0.3, 0.3)
-	await get_tree().create_timer(0.15).timeout
+	$Visual.material = _hit_material()
+	await get_tree().create_timer(0.1).timeout
 	if is_instance_valid(self):
-		modulate = Color(1, 1, 1)
+		$Visual.material = null
 		_is_flashing = false
+
+## Levando dano pisca em VERMELHO puro (preferência do usuário, 15/12). Por shader: multiplicar a cor
+## sobre a pele bege dava laranja.
+static var _hit_mat: ShaderMaterial
+
+static func _hit_material() -> ShaderMaterial:
+	if _hit_mat == null:
+		_hit_mat = ShaderMaterial.new()
+		_hit_mat.shader = Shader.new()
+		_hit_mat.shader.code = "shader_type canvas_item; void fragment() { float l = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11)); COLOR.rgb = vec3(0.25 + 0.75 * l, 0.05 * l, 0.06 * l); }"
+	return _hit_mat
 
 # --- Colisão com bala ou jogador ---
 
@@ -222,9 +270,7 @@ func _on_hit_area_body_entered(body: Node2D) -> void:
 		body.queue_free()
 	elif body.is_in_group("player"):
 		_player_in_area = true
-		_damage_cooldown = 0.0  # aplica dano imediatamente na próxima tick
 
 func _on_hit_area_body_exited(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		_player_in_area = false
-		_damage_cooldown = 0.0

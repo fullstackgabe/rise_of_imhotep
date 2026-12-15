@@ -38,6 +38,9 @@ func _physics_process(delta: float) -> void:
 		clampf(Input.get_axis("ui_left", "ui_right") + _key_axis(KEY_A, KEY_D), -1.0, 1.0),
 		clampf(Input.get_axis("ui_up", "ui_down") + _key_axis(KEY_W, KEY_S), -1.0, 1.0)
 	)
+	var stick := Gamepad.stick()
+	if stick != Vector2.ZERO:
+		direction = stick   ## analógico: direção exata, não só 8 lados
 	if direction == Vector2.ZERO and _joystick:
 		direction = _joystick.direction
 	if direction != Vector2.ZERO:
@@ -93,14 +96,21 @@ func _nearest_enemy() -> Node2D:
 	var nearest: Node2D = null
 	# Inicia com o alcance máximo ao quadrado: inimigos além disso são ignorados
 	var nearest_dist := AIM_RANGE * AIM_RANGE
+	var view := screen_rect()
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(e):
 			continue
+		if not view.has_point(e.global_position):
+			continue   ## só atira em quem está na tela (usuário 15/12)
 		var d := global_position.distance_squared_to(e.global_position)
 		if d < nearest_dist and _has_line_of_fire(e.global_position):
 			nearest_dist = d
 			nearest = e
 	return nearest
+
+## Parte do mundo que aparece na tela agora.
+func screen_rect() -> Rect2:
+	return get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 
 func _has_line_of_fire(target: Vector2) -> bool:
 	var q := PhysicsRayQueryParameters2D.create(_gun.global_position, target, SHOT_BLOCK_MASK)
@@ -112,10 +122,10 @@ func take_hit(damage: int) -> void:
 	if is_blinking:
 		return
 	is_blinking = true
-	var effective: int = max(1, damage - PlayerStats.resistance)
+	var effective: int = maxi(ceili(damage * Balance.pct("min_damage")), damage - PlayerStats.resistance)
 	var hud = get_tree().get_first_node_in_group("hud")
 	## "uf" grave no Jack, agudo na Nadia (usuário 14/12)
-	Sfx.play("player_hurt_f" if PlayerStats.selected_character == "evelyn" else "player_hurt", -6.0)
+	Sfx.play("player_hurt_f" if PlayerStats.selected_character == "evelyn" else "player_hurt", -5.5)
 	if hud:
 		hud.take_damage(effective)
 	_do_blink()

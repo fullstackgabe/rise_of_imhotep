@@ -1,27 +1,40 @@
 extends Node
 
-## A quantidade cresce `COUNT_STEP` por onda até `MAX_COUNT`; velocidade, dano e vida das múmias crescem
-## a cada onda, sem teto (o dano acaba matando com 1 hit).
+## Quantidade, velocidade, dano e vida das múmias de cada horda vêm das contas de `Balance`.
 ## Parte da onda nasce de uma vez (`BURST`) em volta do jogador; o resto vai chegando
 ## aos poucos, na frente ou atrás de para onde ele está andando.
 
 const ENEMY_SCENE     = preload("res://enemy.tscn")
-const INITIAL_COUNT   = 12
-const COUNT_STEP      = 8      # múmias a mais por onda (onda 10 = 84)
-const MAX_COUNT       = 150    # teto de múmias por onda (chega na onda 19)
-const SPEED_INCREMENT  = 1.3
-const DAMAGE_INCREMENT = 1.3
-const HP_INCREMENT     = 1.2
+## Vivas ao mesmo tempo, para não travar: o resto da horda espera e entra conforme as outras morrem.
+## Medido no Mac M4: 150 vivas = ~4 ms por quadro (limite 16). Celular é várias vezes mais lento.
+const MAX_ALIVE       = 150
+const MAX_ALIVE_TOUCH = 80
+const MOB_BASE_SPEED  = 42.0   # px/s de uma múmia com multiplicador 1 (enemy.BASE_SPEED)
+const BossScript      := preload("res://boss.gd")
+var LAST_WAVE: int = Balance.WAVES     # horda do Anúbis: limpou, venceu o jogo (usuário 15/12)
+## Múmias do Anúbis começam mais fracas que as da horda 9 e cada escolta nova vem mais forte (usuário 15/12)
+const ESCORT_MAX_SPEED := 220.0 # px/s
 const BURST           := 30     # quantas nascem de uma vez no início da onda
 const TRICKLE_EVERY   := 0.5    # segundos entre levas do resto da onda
 const TRICKLE_TIME    := 12.0   # o resto da onda termina de chegar em ~12 s
 const TRICKLE_SPREAD  := deg_to_rad(70.0)   # abertura do cone à frente/atrás
 
+## Granada (grenade.gd): a cada partida sorteia quantas vêm (1 até `Balance.grenades`, hordas 2 a 9), em quais hordas, em que momento e de
+## que lado (usuário 15/12: "aleatórias", mas raras e sem partida com nenhuma). Nasce logo fora da tela;
+## ficou para trás, reaparece na frente, até ser pega.
+const GrenadeScript := preload("res://grenade.gd")
+const GRENADE_DELAY := 15.0    # até tantos segundos depois de a horda começar
+const GRENADE_FAR   := 1300.0
+var _grenade: Node2D
+var _grenade_waves: Array = []
+var _grenade_t := -1.0         # > 0: contando para a granada nascer
+
 var wave        := 1
-var count       := INITIAL_COUNT
+var count       := 0
 var speed_mult  := 1.0
-var damage_raw  := 10.0
-var hp_raw      := 3.0
+var damage_raw  := 0.0
+var hp_raw      := 1.0
+var _escort_n   := 0      # quantas escoltas extras do Anúbis já vieram
 var _checking   := false
 var _pending    := 0      # múmias da onda que ainda vão nascer aos poucos
 var _per_tick   := 1
@@ -29,19 +42,25 @@ var _trickle_t  := 0.0
 
 func _ready() -> void:
 	add_to_group("wave_manager")
+	wave = Balance.i("start_wave")   ## > 1 só para testar
+	_pick_grenade_waves()
 	call_deferred("_spawn_wave")
 	Sfx.stop_music()   ## música só na tela inicial (usuário 14/12)
 
 func _process(delta: float) -> void:
+	_update_grenade(delta)
 	if _pending <= 0:
 		return
 	_trickle_t -= delta
 	if _trickle_t > 0.0:
 		return
 	_trickle_t = TRICKLE_EVERY
-	for i in mini(_per_tick, _pending):
+	var limit := MAX_ALIVE_TOUCH if DisplayServer.is_touchscreen_available() else MAX_ALIVE
+	var room := maxi(0, limit - get_tree().get_nodes_in_group("enemy").size())
+	var n := mini(mini(_per_tick, _pending), room)
+	for i in n:
 		_spawn_one(_trickle_position())
-	_pending -= mini(_per_tick, _pending)
+	_pending -= n
 
 func on_enemy_died() -> void:
 	if _checking:
@@ -51,25 +70,119 @@ func on_enemy_died() -> void:
 
 func _check_clear() -> void:
 	_checking = false
-	if _pending > 0 or get_tree().get_nodes_in_group("enemy").size() > 0:
+	if _pending > 0:
 		return
-	wave       += 1
-	count       = mini(count + COUNT_STEP, MAX_COUNT)
-	speed_mult *= SPEED_INCREMENT
-	damage_raw *= DAMAGE_INCREMENT
-	hp_raw     *= HP_INCREMENT
+	var boss = get_tree().get_first_node_in_group("boss")
+	var alive := get_tree().get_nodes_in_group("enemy").size()
+	if boss:
+		## só sobrou o Anúbis: chega outra escolta, maior e mais forte (usuário 15/12)
+		if not boss._dying and alive <= 1:
+			_next_escort()
+		return
+	if alive > 0:
+		return
+	if wave >= LAST_WAVE:
+		var end_hud = get_tree().get_first_node_in_group("hud")
+		if end_hud:
+			end_hud.victory()
+		return
+	wave += 1
+	_spawn_wave()
+
+func _spawn_grenade() -> void:
+	if is_instance_valid(_grenade):
+		return   ## a anterior ainda está no mapa
+	_grenade = GrenadeScript.new()
+	_grenade.z_index = 1
+	_grenade.position = _free_spot(spawn_point_near_player())
+	get_parent().add_child(_grenade)
+
+func _pick_grenade_waves() -> void:
+	_grenade_waves = range(2, LAST_WAVE)
+	_grenade_waves.shuffle()
+	_grenade_waves.resize(randi_range(mini(1, Balance.i("grenades")), Balance.i("grenades")))
+
+func _update_grenade(delta: float) -> void:
+	if _grenade_t > 0.0:
+		_grenade_t -= delta
+		if _grenade_t <= 0.0:
+			_spawn_grenade()
+	if not is_instance_valid(_grenade) or _grenade.is_queued_for_deletion():
+		return
+	var player = get_tree().get_first_node_in_group("player")
+	if player and player.global_position.distance_to(_grenade.position) > GRENADE_FAR:
+		_grenade.position = _free_spot(ahead_point())
+
+func _spawn_wave() -> void:
 	var hud = get_tree().get_first_node_in_group("hud")
 	if hud:
 		hud.set_wave(wave)
-	_spawn_wave()
+	if wave in _grenade_waves:
+		_grenade_t = randf_range(1.0, GRENADE_DELAY)
+	count = Balance.wave_count(wave)
+	_set_mob_stats()
+	var total := count
+	if wave == LAST_WAVE:
+		total = Balance.i("esc_count")
+		_roll_boss_grenade()
+		_spawn_boss()
+	_release(total)
 
-func _spawn_wave() -> void:
-	var burst := mini(count, BURST)
+## Força das múmias que vão nascer: pela horda ou, com o Anúbis, pela escolta de número `_escort_n`.
+func _set_mob_stats() -> void:
+	if wave < LAST_WAVE:
+		speed_mult = Balance.wave_speed(wave) / MOB_BASE_SPEED
+		damage_raw = Balance.wave_damage(wave)
+		hp_raw     = Balance.wave_hp(wave)
+		return
+	var speed := Balance.f("esc_speed")
+	## teto para não passar do jogador (se a velocidade escolhida já for maior, fica nela)
+	speed_mult = minf(speed * pow(1.0 + Balance.pct("esc_speed_up"), _escort_n), maxf(ESCORT_MAX_SPEED, speed)) / MOB_BASE_SPEED
+	damage_raw = Balance.f("esc_dmg") * pow(1.0 + Balance.pct("esc_dmg_up"), _escort_n)
+	hp_raw     = Balance.f("esc_hp") * pow(1.0 + Balance.pct("esc_hp_up"), _escort_n)
+
+## Configurações mudadas no meio da partida: vale já para as vivas (velocidade, dano e vida na proporção)
+## e para as próximas; a quantidade muda na próxima horda ou escolta.
+func apply_balance(before: Dictionary) -> void:
+	var old_hp := hp_raw
+	_set_mob_stats()
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.is_in_group("boss"):
+			continue
+		e.speed_multiplier = speed_mult
+		e.damage = int(damage_raw)
+		if not is_equal_approx(old_hp, hp_raw):
+			e.hp = maxi(1, roundi(e.hp * hp_raw / old_hp))
+	var boss = get_tree().get_first_node_in_group("boss")
+	if boss and not boss._dying:
+		boss.apply_balance(before)
+
+func _next_escort() -> void:
+	_escort_n += 1
+	_set_mob_stats()
+	_release(mini(Balance.i("esc_count") + Balance.i("esc_step") * _escort_n, 500))
+	_roll_boss_grenade()
+
+func _roll_boss_grenade() -> void:
+	if randf() < Balance.pct("esc_grenade"):
+		_grenade_t = randf_range(1.0, GRENADE_DELAY)
+
+func _release(total: int) -> void:
+	var burst := mini(total, BURST)
 	for i in burst:
 		_spawn_one(spawn_point_near_player())
-	_pending   = count - burst
+	_pending   = total - burst
 	_per_tick  = maxi(1, ceili(_pending * TRICKLE_EVERY / TRICKLE_TIME))
 	_trickle_t = TRICKLE_EVERY
+
+func _spawn_boss() -> void:
+	var boss = ENEMY_SCENE.instantiate()
+	boss.set_script(BossScript)
+	boss.max_hp      = Balance.i("boss_hp")
+	boss.damage      = Balance.i("boss_dmg")
+	boss.chase_speed = Balance.f("boss_speed")
+	boss.position    = _free_spot(spawn_point_near_player())
+	get_parent().add_child(boss)
 
 func _spawn_one(pos: Vector2) -> void:
 	var enemy = ENEMY_SCENE.instantiate()

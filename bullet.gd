@@ -14,5 +14,6 @@ func _ready() -> void:
 func _physics_process(_delta: float) -> void:
 	velocity = direction * SPEED
 	move_and_slide()
-	if get_slide_collision_count() > 0:
-		queue_free()
+	var view := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	if get_slide_collision_count() > 0 or not view.has_point(global_position):
+		queue_free()   ## bateu ou saiu da tela: não acerta múmia fora da tela (usuário 15/12)

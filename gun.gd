@@ -39,10 +39,29 @@ func _update_layer(facing: String) -> void:
 	_behind = behind
 	get_parent().move_child(self, 0 if behind else -1)
 
+## A bala sai da ponta do cano; se houver inimigo entre o corpo e a ponta, sai já em cima dele
+## (senão atravessava quem estivesse colado).
+func _bullet_start() -> Vector2:
+	var muzzle := to_global(MUZZLE_LOCAL)
+	var near := []
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e.global_position.distance_to(global_position) < 200.0:
+			var area: CollisionShape2D = e.get_node("HitArea/AreaShape")
+			var size: Vector2 = area.shape.size * area.global_scale.abs()
+			near.append(Rect2(area.global_position - size * 0.5, size))
+	for i in 10:
+		var p := global_position.lerp(muzzle, i / 10.0)
+		for r: Rect2 in near:
+			if r.has_point(p):
+				return p
+	return muzzle
+
 func shoot() -> void:
 	var dir := Vector2.RIGHT.rotated(rotation)
 	var bullet = BULLET.instantiate()
 	bullet.direction = dir
-	bullet.global_position = to_global(MUZZLE_LOCAL)
+	bullet.global_position = _bullet_start()
 	get_tree().current_scene.add_child(bullet)
-	Sfx.play("shoot", -14.0)   ## "Sniper Shot Muffled" (Freesound 815477, CC0), escolha do usuário 15/12
+	## rajada rápida soma volume: cada tiro baixa junto com o intervalo (até −6 dB)
+	var burst_db := maxf(-6.0, 10.0 * log(PlayerStats.fire_rate / 0.25) / log(10.0))
+	Sfx.play("shoot", -19.0 + burst_db)   ## "Sniper Shot Muffled" (Freesound 815477, CC0), escolha do usuário 15/12

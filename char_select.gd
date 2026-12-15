@@ -22,6 +22,7 @@ func _build_ui() -> void:
 	_add_title()
 	_add_character_panels()
 	_add_hint_label()
+	_add_back_button()
 
 func _add_background() -> void:
 	var bg := ColorRect.new()
@@ -55,6 +56,13 @@ func _add_hint_label() -> void:
 	lbl.add_theme_color_override("font_color", Color(0.65, 0.55, 0.38))
 	add_child(lbl)
 
+
+## Setinha de voltar ao título (usuário 15/12); Esc faz o mesmo.
+func _add_back_button() -> void:
+	add_child(Styles.back_button(_go_back))
+
+func _go_back() -> void:
+	get_tree().change_scene_to_file("res://title_screen.tscn")
 
 # Cria o painel visual de um personagem (sprite + nome + descrição).
 func _create_panel(idx: int, pos: Vector2) -> void:
@@ -123,17 +131,20 @@ func _add_panel_labels(parent: Control, data: Dictionary) -> void:
 	desc_lbl.add_theme_color_override("font_color", Color(0.75, 0.65, 0.5))
 	parent.add_child(desc_lbl)
 
-# --- Seleção por teclado ---
+# --- Seleção por teclado e controle ---
+
+## Por quadro, não por evento: o analógico manda vários eventos e a seleção ficaria piscando.
+func _process(_delta: float) -> void:
+	if Input.is_action_just_pressed("ui_left"):
+		_select((_selected_index - 1 + CHARS.size()) % CHARS.size())
+	elif Input.is_action_just_pressed("ui_right"):
+		_select((_selected_index + 1) % CHARS.size())
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_left"):
-		_select((_selected_index - 1 + CHARS.size()) % CHARS.size())
-	elif event.is_action_pressed("ui_right"):
-		_select((_selected_index + 1) % CHARS.size())
-	elif event.is_action_pressed("ui_accept"):
+	if event.is_action_pressed("ui_accept"):
 		_start_game()
 	elif event.is_action_pressed("ui_cancel"):
-		get_tree().change_scene_to_file("res://title_screen.tscn")
+		_go_back()
 
 func _select(idx: int) -> void:
 	if idx != _selected_index:

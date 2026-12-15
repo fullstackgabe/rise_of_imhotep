@@ -28,3 +28,23 @@ static func gold_button(btn: Button, normal: Color, hover: Color) -> void:
 	btn.add_theme_stylebox_override("normal", flat(normal, 6))
 	btn.add_theme_stylebox_override("hover",  flat(hover,  6))
 	btn.add_theme_color_override("font_color", Color(0.05, 0.03, 0.01))
+
+# Setinha de voltar, no canto superior esquerdo. Sem foco: setas e Enter continuam na tela.
+static func back_button(on_pressed: Callable) -> Button:
+	const GOLD := Color(0.9, 0.75, 0.3)
+	var btn := Button.new()
+	btn.size       = Vector2(64, 64)
+	btn.position   = Vector2(32, 32)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_stylebox_override("normal",  bordered(Color(0.12, 0.08, 0.04), Color(0.4, 0.3, 0.1)))
+	btn.add_theme_stylebox_override("hover",   bordered(Color(0.22, 0.15, 0.06), GOLD))
+	btn.add_theme_stylebox_override("pressed", bordered(Color(0.08, 0.05, 0.02), GOLD))
+	var arrow := Polygon2D.new()
+	arrow.polygon = PackedVector2Array([
+		Vector2(14, 32), Vector2(32, 16), Vector2(32, 27), Vector2(50, 27),
+		Vector2(50, 37), Vector2(32, 37), Vector2(32, 48)])
+	arrow.color = GOLD
+	btn.add_child(arrow)
+	btn.pressed.connect(on_pressed)
+	return btn
