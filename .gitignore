@@ -17,7 +17,7 @@ desktop.ini
 *.zip
 
 # Artes antigas (backup local)
-.backup_props_*/
+.backup_*/
 
 # Python (tools)
 __pycache__/

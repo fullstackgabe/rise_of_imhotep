@@ -20,6 +20,7 @@ var _player_in_area   := false
 
 const DAMAGE_INTERVAL := 1.0
 const MUMMY_LAYER     := 8
+const ART_SCALE       := 1.5 / 1.7   ## desenho a 1,5× (o corpo tem escala 1,7)
 const GHOST_TIME      := 1.5
 var _ghost_t := 0.0    ## > 0: atravessando as outras múmias para desencalhar
 ## Mapa infinito: múmia que ficou muito para trás reaparece em volta do jogador.
@@ -43,6 +44,9 @@ func _setup_animations() -> void:
 		_add_idle_anim(sf, dir)
 		_add_walk_anim(sf, dir)
 	$Visual.sprite_frames = sf
+	## arte de 15/12 é maior: encolhe para a mesma altura e desce para o pé cair na colisão
+	$Visual.scale  = Vector2.ONE * ART_SCALE
+	$Visual.offset = Vector2(0, 4)
 
 func _add_idle_anim(sf: SpriteFrames, dir: String) -> void:
 	# East frames are broken — reuse west (sprite will be flipped in code)

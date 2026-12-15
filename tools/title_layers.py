@@ -171,7 +171,7 @@ def hills():
         tops.append(int(best))
         for y in range(max(0, int(best)), H):
             put(img, x, y, DARK if (y - best) > 3 or (x + y) % 3 else DARK2)
-    for i, (bx, h, lean) in enumerate(((30, 34, 6), (52, 24, -4), (388, 30, -6))):
+    for i, (bx, h, lean) in enumerate(((30, 34, 6), (52, 24, -4), (388, 30, -6), (256, 32, 6), (240, 22, -5))):
         palm(img, bx, tops[bx % W] + 2, h, lean, 50 + i)
     return img
 

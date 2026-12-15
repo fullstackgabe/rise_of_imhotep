@@ -77,7 +77,10 @@ func _add_title() -> void:
 	title.add_theme_color_override("font_color",        Color(0.9, 0.75, 0.3))
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
 	title.add_theme_constant_override("shadow_offset_x", 3)
-	title.add_theme_constant_override("shadow_offset_y", 3)
+	title.add_theme_constant_override("shadow_offset_y", 5)
+	title.add_theme_color_override("font_outline_color", Color("3a1a0c"))
+	title.add_theme_constant_override("outline_size", 16)   ## destaca das pirâmides
+	title.add_theme_constant_override("shadow_outline_size", 16)
 	add_child(title)
 
 	var sub := Label.new()
@@ -107,7 +110,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _add_start_button() -> void:
 	var start := _menu_button("INICIAR JOGO", 400, _go_to_char_select)
-	var config := _menu_button("CONFIGURAÇÕES", 476, _go_to_settings)
+	var config := _menu_button("CONFIGURAÇÕES", 480, _go_to_settings)
 	for side in [SIDE_TOP, SIDE_BOTTOM]:   ## sem pai Control o Godot não acha o vizinho sozinho
 		start.set_focus_neighbor(side, start.get_path_to(config))
 		config.set_focus_neighbor(side, config.get_path_to(start))
@@ -116,12 +119,21 @@ func _add_start_button() -> void:
 func _menu_button(text: String, y: float, action: Callable) -> Button:
 	var btn := Button.new()
 	btn.text     = text
-	btn.size     = Vector2(250, 60)
-	btn.position = Vector2(515, y)
-	btn.add_theme_font_size_override("font_size", 24)
-	Styles.gold_button(btn, Color(0.7, 0.5, 0.1), Color(0.9, 0.65, 0.15))
-	btn.add_theme_color_override("font_focus_color", Color(0.05, 0.03, 0.01))
-	btn.add_theme_stylebox_override("focus", Styles.bordered(Color(0, 0, 0, 0), Color(1, 0.95, 0.75), 6, 3))
+	btn.size     = Vector2(300, 66)   ## tamanho exato da arte (tools/menu_button.py)
+	btn.position = Vector2(490, y)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", 23)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load("res://backgrounds/button_%s.png" % ("hover" if state == "focus" else state))
+		if state == "pressed":
+			sb.content_margin_top = 4.0   ## o texto afunda junto
+		btn.add_theme_stylebox_override(state, sb)
+	for c in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color", "font_hover_pressed_color"]:
+		btn.add_theme_color_override(c, Color("ffe9a8") if c != "font_color" else Color("f3cd74"))
+	btn.add_theme_color_override("font_outline_color", Color("1a0d07"))
+	btn.add_theme_constant_override("outline_size", 6)
 	btn.pressed.connect(action)
 	add_child(btn)
 	return btn
