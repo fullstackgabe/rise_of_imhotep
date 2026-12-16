@@ -136,6 +136,10 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 
 	# Clique/toque só marca o personagem; quem inicia é o botão Confirmar (usuário 16/12: no celular
 	# o toque já iniciava e a borda nem chegava a mudar)
+	## No computador, passar o mouse já marca (usuário 16/12); no celular só o toque.
+	panel.mouse_entered.connect(func():
+		if not DisplayServer.is_touchscreen_available():
+			_select(idx))
 	panel.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			_select(idx))
