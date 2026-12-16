@@ -2,14 +2,28 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "oasis": true, "color": Color(0.3, 0.55, 1.0) },
 	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "bg_x": 196.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
 var _selected_index := -1  # personagem destacado; -1 = nenhum (nada vem pré-selecionado, usuário 16/12)
 var _starting       := false
 var _pictures       := []  # imagem de cada cartão (escurece no que não está escolhido)
-var _panel_styles   := []  # guarda o StyleBoxFlat de cada painel para atualizar a borda
+var _panel_styles   := []  # StyleBoxFlat de cada painel, para atualizar a borda
+var _hint: Label
+## Dica conforme o jeito de jogar: toque no celular; setas/WASD/controle no PC.
+func _touch_only() -> bool:
+	return DisplayServer.is_touchscreen_available() and not Gamepad.is_present()
+
+func _hint_pick() -> String:
+	if _touch_only():
+		return "Toque em um personagem para escolher"
+	return "Escolha com o analógico e aperte confirmar" if Gamepad.is_present() else "Escolha com A / D e aperte Enter"
+
+func _hint_ok() -> String:
+	if _touch_only():
+		return "Toque em Iniciar para entrar na tumba"
+	return "Aperte confirmar para entrar na tumba" if Gamepad.is_present() else "Aperte Enter para entrar na tumba"
 
 func _ready() -> void:
 	Sfx.play_music("music_menu")   ## continua do título sem reiniciar
@@ -25,6 +39,7 @@ func _build_ui() -> void:
 	_add_character_panels()
 	_add_hint_label()
 	_add_back_button()
+	_add_confirm_button()
 
 func _add_background() -> void:
 	var bg := ColorRect.new()
@@ -37,23 +52,26 @@ func _add_title() -> void:
 	lbl.text               = "ESCOLHER PERSONAGEM"
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.size               = Vector2(1280, 70)
-	lbl.position           = Vector2(0, 60)
-	lbl.add_theme_font_size_override("font_size", 42)
+	lbl.position           = Vector2(0, 26)
+	lbl.add_theme_font_size_override("font_size", 44)
 	lbl.add_theme_color_override("font_color", Color(0.9, 0.75, 0.3))
+	lbl.add_theme_color_override("font_outline_color", Color("3a1a0c"))
+	lbl.add_theme_constant_override("outline_size", 8)
 	add_child(lbl)
 
 func _add_character_panels() -> void:
 	# Posiciona os painéis lado a lado, centrados na tela
-	var positions := [Vector2(300, 186), Vector2(660, 186)]
+	var positions := [Vector2(300, 140), Vector2(660, 140)]
 	for i in CHARS.size():
 		_create_panel(i, positions[i])
 
 func _add_hint_label() -> void:
 	var lbl := Label.new()
-	lbl.text                 = "Selecione seu personagem"
+	lbl.text                 = _hint_pick()
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.size                 = Vector2(1280, 36)
-	lbl.position             = Vector2(0, 135)
+	lbl.position             = Vector2(0, 94)
+	_hint = lbl
 	lbl.add_theme_font_size_override("font_size", 18)
 	lbl.add_theme_color_override("font_color", Color(0.65, 0.55, 0.38))
 	add_child(lbl)
@@ -62,8 +80,56 @@ func _add_hint_label() -> void:
 ## Setinha de voltar ao título (usuário 15/12); Esc faz o mesmo.
 func _add_back_button() -> void:
 	var back := Styles.back_button(_go_back)
-	back.position.y = 57.0   ## na linha do título
+	back.position.y = 29.0   ## na linha do título
 	add_child(back)
+
+var _confirm_btn: Button
+var _confirm_tw: Tween
+
+## Botão Iniciar no estilo dos botões da tela inicial. Só aparece depois de escolher alguém
+## (sobe e surge suave), para a tela não começar com um botão morto.
+func _add_confirm_button() -> void:
+	var btn := Button.new()
+	btn.text = "INICIAR"
+	btn.size = Vector2(300, 66)
+	btn.position = CONFIRM_POS
+	btn.pivot_offset = btn.size / 2.0
+	btn.focus_mode = Control.FOCUS_NONE   ## Enter já confirma pelo _unhandled_input
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", 23)
+	for state in ["normal", "hover", "pressed"]:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load("res://backgrounds/button_%s.png" % state)
+		if state == "pressed":
+			sb.content_margin_top = 4.0
+		btn.add_theme_stylebox_override(state, sb)
+	for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		btn.add_theme_color_override(c, Color("ffe9a8"))
+	btn.add_theme_color_override("font_color", Color("f3cd74"))
+	btn.add_theme_color_override("font_outline_color", Color("1a0d07"))
+	btn.add_theme_constant_override("outline_size", 6)
+	btn.pressed.connect(_start_game)
+	btn.visible = false
+	add_child(btn)
+	_confirm_btn = btn
+
+const CONFIRM_POS := Vector2(490, 612)
+
+func _update_confirm() -> void:
+	if _confirm_btn == null or _selected_index < 0:
+		return
+	if _hint:
+		_hint.text = _hint_ok()
+		_hint.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
+	if _confirm_btn.visible:
+		return
+	_confirm_btn.visible = true
+	_confirm_btn.modulate.a = 0.0
+	_confirm_btn.position = CONFIRM_POS + Vector2(0, 14)
+	_confirm_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_confirm_tw.tween_property(_confirm_btn, "modulate:a", 1.0, 0.25)
+	_confirm_tw.tween_property(_confirm_btn, "position", CONFIRM_POS, 0.25)
 
 func _go_back() -> void:
 	get_tree().change_scene_to_file("res://title_screen.tscn")
@@ -86,14 +152,11 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 	_add_label(panel, data["name"], 324, 26, data["color"])
 	_add_label(panel, data["desc"], 366, 18, Color(0.85, 0.76, 0.6))
 
-	# Seleciona ao passar o mouse por cima
-	panel.mouse_entered.connect(func(): _select(idx))
-
-	# Inicia partida ao clicar no painel
+	# Clique/toque só marca o personagem; quem inicia é o botão Confirmar (usuário 16/12: no celular
+	# o toque já iniciava e a borda nem chegava a mudar)
 	panel.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed:
-			_select(idx)   ## no toque não há "passar o mouse": escolhe o tocado
-			_start_game())
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_select(idx))
 
 	# Guarda o style para poder atualizar a borda ao selecionar
 	_panel_styles.append(panel_sty)
@@ -114,10 +177,14 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(pic)
 	_pictures.append(pic)
-	for layer in ["sky", "pyramids", "dunes_far", "dunes_near"]:
+	var oasis: bool = data.get("oasis", false)
+	## Jack num oásis com coqueiros, Nadia nas pirâmides: os dois cartões não ficam repetidos (usuário 16/12)
+	for layer in (["sky", "dunes_far", "dunes_near"] if oasis else ["sky", "pyramids", "dunes_far", "dunes_near"]):
 		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), BG_K)
 		bg.region_enabled = true
 		bg.region_rect = Rect2(Vector2(data["bg_x"], BG_TOP), PIC.size / BG_K)
+	if oasis:
+		_add_oasis(pic)
 	var tex: Texture2D = load("res://characters/%s/south.png" % data["id"])
 	var used := tex.get_image().get_used_rect()
 	var middle := PIC.size.x / 2.0
@@ -130,6 +197,23 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	pic.add_child(shadow)
 	var hero := _sprite(pic, tex, HERO_K)
 	hero.position = Vector2(middle - used.get_center().x * HERO_K, FEET_Y - used.end.y * HERO_K).round()
+
+## Lago do mapa atrás do personagem e coqueiros dos dois lados (mesmas artes da partida).
+func _add_oasis(pic: Control) -> void:
+	var lake := _sprite(pic, load("res://props/oasis.png"), OASIS_K)
+	lake.position = Vector2((PIC.size.x - 160.0 * OASIS_K) / 2.0 + OASIS_DX, OASIS_Y)
+	for p in PALMS:
+		var palm := _sprite(pic, load("res://props/palm.png"), p[1])
+		palm.position = p[0]
+		palm.flip_h = p[2]
+
+const OASIS_K  := 2.0
+const OASIS_DX := 110.0
+const OASIS_Y  := 180.0
+const PALMS := [   ## [posição, escala, espelhado]
+	[Vector2(-58, -40), 3.0, false],
+	[Vector2(214, 36), 2.0, true],
+]
 
 func _sprite(parent: Node, tex: Texture2D, k: float) -> Sprite2D:
 	var s := Sprite2D.new()
@@ -170,11 +254,13 @@ func _select(idx: int) -> void:
 		pass   ## som ao trocar de personagem removido (usuário 14/12: "tá ruim")
 	_selected_index = idx
 	_update_selection()
+	_update_confirm()
 
 # Destaca o painel selecionado com borda dourada.
 func _update_selection() -> void:
 	for i in _panel_styles.size():
-		_pictures[i].modulate = Color.WHITE if i == _selected_index else Color(0.68, 0.64, 0.64)
+		## sem escolha, os dois aparecem normais; escolhido um, o outro escurece
+		_pictures[i].modulate = Color.WHITE if (i == _selected_index or _selected_index < 0) else Color(0.55, 0.5, 0.5)
 		var sty: StyleBoxFlat = _panel_styles[i]
 		if i == _selected_index:
 			sty.border_color        = Color(0.9, 0.75, 0.2)
