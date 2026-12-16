@@ -11,8 +11,19 @@ var _starting       := false
 var _pictures       := []  # imagem de cada cartão (escurece no que não está escolhido)
 var _panel_styles   := []  # StyleBoxFlat de cada painel, para atualizar a borda
 var _hint: Label
-const HINT_PICK := "Escolha seu personagem"
-const HINT_OK   := "Toque em Iniciar para entrar na tumba"
+## Dica conforme o jeito de jogar: toque no celular; setas/WASD/controle no PC.
+func _touch_only() -> bool:
+	return DisplayServer.is_touchscreen_available() and not Gamepad.is_present()
+
+func _hint_pick() -> String:
+	if _touch_only():
+		return "Toque em um personagem para escolher"
+	return "Escolha com o analógico e aperte confirmar" if Gamepad.is_present() else "Escolha com A / D e aperte Enter"
+
+func _hint_ok() -> String:
+	if _touch_only():
+		return "Toque em Iniciar para entrar na tumba"
+	return "Aperte confirmar para entrar na tumba" if Gamepad.is_present() else "Aperte Enter para entrar na tumba"
 
 func _ready() -> void:
 	Sfx.play_music("music_menu")   ## continua do título sem reiniciar
@@ -56,7 +67,7 @@ func _add_character_panels() -> void:
 
 func _add_hint_label() -> void:
 	var lbl := Label.new()
-	lbl.text                 = HINT_PICK
+	lbl.text                 = _hint_pick()
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.size                 = Vector2(1280, 36)
 	lbl.position             = Vector2(0, 94)
@@ -109,7 +120,7 @@ func _update_confirm() -> void:
 	if _confirm_btn == null or _selected_index < 0:
 		return
 	if _hint:
-		_hint.text = HINT_OK
+		_hint.text = _hint_ok()
 		_hint.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
 	if _confirm_btn.visible:
 		return
