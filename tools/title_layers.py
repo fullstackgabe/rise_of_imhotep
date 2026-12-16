@@ -16,7 +16,7 @@ SUN, SUN_RING = hx("fdf7c5"), hx("fdf8aa")
 PYR_SH, PYR_SH2, PYR_LIT, PYR_LIT2, PYR_HI, PYR_LINE, PYR_EDGE = (hx(c) for c in ("9a4838", "8a3f33", "f8b95a", "fbc867", "fef8cd", "e0913f", "fdf8aa"))
 SAND = [hx(c) for c in ("fcd580", "fbb555", "f9b950", "ef9a4c", "eb9248", "c97433", "b06319", "a9562a")]
 PYR_SH_LINE, PYR_SH_TOP, PYR_SH_BOUNCE, PYR_SH_CORE = (hx(c) for c in ("6e2c28", "a8553f", "b0603e", "82382f"))
-DARK, DARK2, PALM = hx("471e1c"), hx("3a1717"), hx("1d091d")
+DARK, DARK2 = hx("471e1c"), hx("3a1717")
 CLEAR = (0, 0, 0, 0)
 
 
@@ -136,46 +136,29 @@ def dunes(top_base, terms, seed, palette, stripe_every):
 
 
 # ---------------------------------------------------------------- morros escuros + palmeiras
-PALM_MID, PALM_RIM = hx("4a1d22"), hx("a8482f")   # volume e luz do pôr do sol, vinda da direita
-
-
-def palm(img, bx, by, h, lean, seed):
-    """Coqueiro (refeito 16/12, usuário: "melhore esses coqueiros"): tronco curvo que afina, com anéis, e folhas em
-    arco com folíolos pendurados, as de trás mais curtas. Silhueta escura com fio de luz do lado do sol."""
-    r = random.Random(seed)
-    k = h / 46.0
-    for i in range(h + 1):                              # tronco
+def palm(img, bx, by, h, lean):
+    """Coqueiro pequeno, silhueta lisa da cor do morro (16/12, opção C1 do usuário, sem cocos): seis folhas
+    largas em leque saindo do topo do tronco."""
+    k = h / 29
+    for i in range(h + 1):
         t = i / h
-        x = bx + lean * (t ** 1.7); half = 2.6 * (1 - t) ** 2 * k + 1.1
-        x0, x1 = int(round(x - half)), int(round(x + half))
-        for xx in range(x0, x1 + 1):
-            c = PALM_RIM if xx == x1 and i % 4 != 0 else (PALM_MID if i % 4 == 0 and xx > x0 else PALM)
-            put(img, xx, by - i, c)
-    tx, ty = bx + lean, by - h
-
-    def frond(dx, rise, drop, back):
-        """arco do miolo até (dx, drop), subindo `rise` no meio"""
-        n = int(abs(dx) * 1.6 + drop + 10); last = None
-        for s in range(n + 1):
-            u = s / n
-            x = tx + dx * (1 - (1 - u) ** 1.35)
-            y = ty - rise * 4 * u * (1 - u) * (1 - 0.25 * u) + drop * u ** 2.2
-            p = (int(round(x)), int(round(y)))
+        x = int(round(bx + lean * t ** 1.6))
+        for q in range(3 if t < 0.3 and h > 24 else 2): put(img, x + q, by - i, DARK)
+    tx, ty = bx + lean + 0.5, by - h
+    for ang, length, droop in ((70, 11, 5), (112, 11, 5), (44, 17, 11), (136, 17, 11), (12, 17, 12), (168, 17, 12)):
+        a = math.radians(ang); last = None
+        for s in range(91):
+            u = s / 90
+            p = (int(round(tx + math.cos(a) * length * k * u)), int(round(ty - math.sin(a) * length * k * u + droop * k * u * u)))
             if p == last: continue
             last = p
-            size = math.sin(math.pi * min(1.0, u * 0.86 + 0.14)) * (4.5 if back else 7.5) * k + 0.6
-            size *= 1.0 if p[0] % 2 or u < 0.5 else 0.62            # folíolos: um comprido, um curto
-            side = 1 if dx > 0 else -1
-            for q in range(int(round(size)) + 1):
-                put(img, p[0] + (side if q > size * 0.6 else 0), p[1] + q, PALM_MID if back else PALM)
-            if not back and 0.08 < u < 0.93: put(img, p[0], p[1], PALM_RIM if dx > 0 else PALM_MID)
+            for q in range(max(1, int(round(4.2 * k * math.sin(math.pi * min(1, 0.22 + 0.78 * u)) ** 0.8)))):
+                put(img, p[0], p[1] + q, DARK)
 
-    j = lambda v: (v + r.uniform(-1.2, 1.2)) * k
-    for dx, rise, drop in ((-15, 11, 6), (14, 12, 4)): frond(j(dx), j(rise), j(drop), True)
-    for dx, rise, drop in ((-25, 8, 8), (26, 8, 9), (-19, 3, 17), (20, 3, 18), (-9, 12, -3), (11, 11, -2)): frond(j(dx), j(rise), j(drop), False)
-    for dx, dy in ((-2, 1), (1, 2), (3, 0)):             # cocos
-        for a in (0, 1):
-            for b in (0, 1): put(img, int(tx + dx * k) + a, int(ty + dy * k) + b + 1, PALM_MID if a and not b else PALM)
+
+def roll(img, dx):
+    """Desloca a camada (ela emenda consigo mesma) para a emenda cair num vão, sem cortar pirâmide nem morro."""
+    return [img[y * W + (x - dx) % W] for y in range(H) for x in range(W)]
 
 
 def hills():
@@ -192,18 +175,18 @@ def hills():
         tops.append(int(best))
         for y in range(max(0, int(best)), H):
             put(img, x, y, DARK if (y - best) > 3 or (x + y) % 3 else DARK2)
-    for i, (bx, h, lean) in enumerate(((14, 50, 9), (44, 34, -7), (384, 46, -9), (262, 46, 8), (238, 32, -6))):
-        palm(img, bx, tops[bx % W] + 2, h, lean, 50 + i)
+    for bx, h, lean in ((18, 31, 5), (384, 29, -5), (261, 29, 5), (236, 20, -4)):
+        palm(img, bx, tops[bx % W] + 1, h, lean)
     return img
 
 
 layers = {
     "title_sky": sky(),
     "title_clouds": clouds(),
-    "title_pyramids": pyramids(),
+    "title_pyramids": roll(pyramids(), 16),
     "title_dunes_far": dunes(HORIZON - 2, ((1, 3), (2, 2), (5, 1)), 11, SAND[1:5], 4),
     "title_dunes_near": dunes(158, ((1, 6), (3, 4), (4, 2)), 12, SAND[3:], 5),
-    "title_hills": hills(),
+    "title_hills": roll(hills(), 46),
 }
 for name, img in layers.items():
     png.write(os.path.join(OUT, name + ".png"), W, H, img)
