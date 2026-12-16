@@ -2,7 +2,7 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "oasis": true, "color": Color(0.3, 0.55, 1.0) },
 	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "bg_x": 196.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
@@ -166,10 +166,14 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(pic)
 	_pictures.append(pic)
-	for layer in ["sky", "pyramids", "dunes_far", "dunes_near"]:
+	var oasis: bool = data.get("oasis", false)
+	## Jack num oásis com coqueiros, Nadia nas pirâmides: os dois cartões não ficam repetidos (usuário 16/12)
+	for layer in (["sky", "dunes_far", "dunes_near"] if oasis else ["sky", "pyramids", "dunes_far", "dunes_near"]):
 		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), BG_K)
 		bg.region_enabled = true
 		bg.region_rect = Rect2(Vector2(data["bg_x"], BG_TOP), PIC.size / BG_K)
+	if oasis:
+		_add_oasis(pic)
 	var tex: Texture2D = load("res://characters/%s/south.png" % data["id"])
 	var used := tex.get_image().get_used_rect()
 	var middle := PIC.size.x / 2.0
@@ -182,6 +186,23 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	pic.add_child(shadow)
 	var hero := _sprite(pic, tex, HERO_K)
 	hero.position = Vector2(middle - used.get_center().x * HERO_K, FEET_Y - used.end.y * HERO_K).round()
+
+## Lago do mapa atrás do personagem e coqueiros dos dois lados (mesmas artes da partida).
+func _add_oasis(pic: Control) -> void:
+	var lake := _sprite(pic, load("res://props/oasis.png"), OASIS_K)
+	lake.position = Vector2((PIC.size.x - 160.0 * OASIS_K) / 2.0 + OASIS_DX, OASIS_Y)
+	for p in PALMS:
+		var palm := _sprite(pic, load("res://props/palm.png"), p[1])
+		palm.position = p[0]
+		palm.flip_h = p[2]
+
+const OASIS_K  := 2.0
+const OASIS_DX := 110.0
+const OASIS_Y  := 180.0
+const PALMS := [   ## [posição, escala, espelhado]
+	[Vector2(-58, -40), 3.0, false],
+	[Vector2(214, 36), 2.0, true],
+]
 
 func _sprite(parent: Node, tex: Texture2D, k: float) -> Sprite2D:
 	var s := Sprite2D.new()
