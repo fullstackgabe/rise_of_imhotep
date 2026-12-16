@@ -39,7 +39,7 @@ func _ready() -> void:
 	AudioServer.set_bus_mute(0, muted)
 	_build_mute_button()
 
-# --- Botão de som (alto-falante), meio da lateral direita, só nos menus (na partida esse lugar é da pausa, usuário 16/12; no canto de baixo fica o tela cheia do itch.io) ---
+# --- Botão de som (alto-falante), meio da lateral direita; na partida sobe para ficar em cima do de pausa (usuário 16/12; no canto de baixo fica o tela cheia do itch.io) ---
 
 func _build_mute_button() -> void:
 	var layer := CanvasLayer.new()
@@ -67,6 +67,11 @@ func _build_mute_button() -> void:
 
 func show_button(on: bool) -> void:
 	_mute_btn.visible = on
+
+## Na partida (`above`), logo acima do botão de pausa; nos menus, no centro da lateral.
+func place_button(above: bool) -> void:
+	_mute_btn.offset_top = -54.0 if above else -24.0
+	_mute_btn.offset_bottom = _mute_btn.offset_top + 48.0
 
 ## M alterna o som, também na partida. O cursor fica escondido na partida: mexer o mouse mostra, para alcançar o botão.
 func _input(event: InputEvent) -> void:

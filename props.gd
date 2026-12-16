@@ -33,6 +33,7 @@ const LAYER_WATER := 16
 
 const PYRAMID := preload("res://props/pyramid.png")
 const PALM    := preload("res://props/palm.png")
+const PALM_SHADOW := preload("res://props/palm_shadow.png")   ## tools/palm_shadow.py
 const OASIS   := preload("res://props/oasis.png")        ## tools/oasis.py
 const OASIS_MASK := preload("res://props/oasis_mask.png")   ## contorno da água + margem, só para a colisão
 
@@ -394,7 +395,7 @@ func _sliced_sprite(b: Node2D, tex: Texture2D, scale_k: float, base_px: float) -
 		strip.add_child(s)
 		b.add_child(strip)
 
-func _ground_sprite(b: Node2D, tex: Texture2D, scale_k: float, base_px: float) -> void:
+func _ground_sprite(b: Node2D, tex: Texture2D, scale_k: float, base_px: float) -> Sprite2D:
 	var s := Sprite2D.new()
 	s.texture = tex
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -404,6 +405,7 @@ func _ground_sprite(b: Node2D, tex: Texture2D, scale_k: float, base_px: float) -
 	s.z_index = 0
 	s.z_as_relative = false
 	b.add_child(s)
+	return s
 
 ## Pé da palmeira: das linhas do pé para baixo, tudo fora do tronco é areia/sombra.
 ## O tronco de cada linha vai do primeiro ao último pixel escuro (madeira).
@@ -420,12 +422,18 @@ static func _palm_ground(img: Image, x: int, y: int, _c: Color) -> bool:
 			last = xx
 	return first < 0 or x < first or x > last
 
+## Pé do tronco em palm.png e em palm_shadow.png (px da arte).
+const PALM_FOOT   := Vector2(28, 82)
+const SHADOW_FOOT := Vector2(4, 27)
+
 func _palm(base: Vector2) -> Node2D:
 	const K := 2.5
 	var b := _body(base, LAYER_SOLID)
 	## areia/sombra do pé no chão (usuário 14/12: "a arma tem que ficar por cima da sombra")
 	var parts := _split_ground("palm", PALM, _palm_ground)
 	_ground_sprite(b, parts[1], K, _content_bottom(PALM))
+	var sh := _ground_sprite(b, PALM_SHADOW, K, 0.0)
+	sh.position = Vector2(-PALM.get_width() / 2.0, -_content_bottom(PALM)) * K + Vector2(0, SORT_LIFT) + (PALM_FOOT - SHADOW_FOOT) * K
 	var mat := _palm_material()
 	_sprite(b, parts[0], K, _content_bottom(PALM)).material = mat
 	mat.set_shader_parameter("art", parts[0])

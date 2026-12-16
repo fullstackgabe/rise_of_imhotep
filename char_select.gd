@@ -2,11 +2,12 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Soldado aventureiro\nForça e velocidade",    "color": Color(0.3, 0.55, 1.0) },
-	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Exploradora corajosa\nAgilidade e precisão", "color": Color(1.0, 0.25, 0.25) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "bg_x": 196.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
 var _selected_index := 0  # índice do personagem atualmente destacado
+var _pictures       := []  # imagem de cada cartão (escurece no que não está escolhido)
 var _panel_styles   := []  # guarda o StyleBoxFlat de cada painel para atualizar a borda
 
 func _ready() -> void:
@@ -42,7 +43,7 @@ func _add_title() -> void:
 
 func _add_character_panels() -> void:
 	# Posiciona os painéis lado a lado, centrados na tela
-	var positions := [Vector2(310, 180), Vector2(690, 180)]
+	var positions := [Vector2(300, 186), Vector2(660, 186)]
 	for i in CHARS.size():
 		_create_panel(i, positions[i])
 
@@ -73,21 +74,16 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 	# Container do painel com borda
 	var border_color := Color(0.4, 0.3, 0.1)
 	var panel_sty    := Styles.bordered(Color(0.12, 0.08, 0.04), border_color, 8, 3)
-	var panel        := PanelContainer.new()
-	panel.size     = Vector2(280, 420)
+	var panel        := Panel.new()
+	panel.size     = CARD
 	panel.position = pos
 	panel.add_theme_stylebox_override("panel", panel_sty)
 	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND   ## mãozinha, igual aos botões do menu (usuário 16/12)
 	add_child(panel)
 
-	# Layout vertical interno
-	var vbox := VBoxContainer.new()
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 12)
-	panel.add_child(vbox)
-
-	_add_sprite_preview(vbox, data)
-	_add_panel_labels(vbox, data)
+	_add_picture(panel, data)
+	_add_label(panel, data["name"], 324, 26, data["color"])
+	_add_label(panel, data["desc"], 366, 18, Color(0.85, 0.76, 0.6))
 
 	# Seleciona ao passar o mouse por cima
 	panel.mouse_entered.connect(func(): _select(idx))
@@ -100,39 +96,57 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 	# Guarda o style para poder atualizar a borda ao selecionar
 	_panel_styles.append(panel_sty)
 
-func _add_sprite_preview(parent: Control, data: Dictionary) -> void:
-	var path := "res://characters/%s/south.png" % data["id"]
-	if not ResourceLoader.exists(path):
-		# Mostra "?" se o sprite ainda não foi gerado
-		var ph := Label.new()
-		ph.text                = "?"
-		ph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		ph.add_theme_font_size_override("font_size", 48)
-		ph.add_theme_color_override("font_color", data["color"])
-		parent.add_child(ph)
-		return
+## Personagem em pixels nítidos sobre o deserto da tela inicial (usuário 16/12: antes pequeno e borrado, no preto).
+const CARD      := Vector2(320, 440)
+const PIC       := Rect2(6, 6, 308, 304)   ## imagem dentro do cartão
+const BG_K      := 4.0                     ## escala do deserto (mesmo pixel do personagem)
+const HERO_K    := 4.0
+const BG_TOP    := 74.0                    ## primeira linha do fundo que aparece
+const FEET_Y    := 256.0                   ## pé do personagem, na imagem
 
-	var sp := TextureRect.new()
-	sp.texture              = load(path)
-	sp.stretch_mode         = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	sp.custom_minimum_size  = Vector2(220, 220)
-	sp.expand_mode          = TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL
-	parent.add_child(sp)
+func _add_picture(panel: Control, data: Dictionary) -> void:
+	var pic := Control.new()
+	pic.position = PIC.position
+	pic.size = PIC.size
+	pic.clip_contents = true
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(pic)
+	_pictures.append(pic)
+	for layer in ["sky", "pyramids", "dunes_far", "dunes_near"]:
+		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), BG_K)
+		bg.region_enabled = true
+		bg.region_rect = Rect2(Vector2(data["bg_x"], BG_TOP), PIC.size / BG_K)
+	var tex: Texture2D = load("res://characters/%s/south.png" % data["id"])
+	var used := tex.get_image().get_used_rect()
+	var middle := PIC.size.x / 2.0
+	var shadow := Polygon2D.new()
+	shadow.color = Color8(101, 50, 17, 102)   ## mesmo tom das sombras da partida
+	shadow.polygon = PackedVector2Array([Vector2(-60, -6), Vector2(-36, -12), Vector2(84, -12), Vector2(102, -6),
+		Vector2(102, 0), Vector2(84, 6), Vector2(-36, 6), Vector2(-60, 0)])
+	shadow.position = Vector2(middle, FEET_Y)
+	shadow.scale = Vector2.ONE * HERO_K / 6.0
+	pic.add_child(shadow)
+	var hero := _sprite(pic, tex, HERO_K)
+	hero.position = Vector2(middle - used.get_center().x * HERO_K, FEET_Y - used.end.y * HERO_K).round()
 
-func _add_panel_labels(parent: Control, data: Dictionary) -> void:
-	var name_lbl := Label.new()
-	name_lbl.text                = data["name"]
-	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	name_lbl.add_theme_font_size_override("font_size", 20)
-	name_lbl.add_theme_color_override("font_color", data["color"])
-	parent.add_child(name_lbl)
+func _sprite(parent: Node, tex: Texture2D, k: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.texture = tex
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	s.centered = false
+	s.scale = Vector2.ONE * k
+	parent.add_child(s)
+	return s
 
-	var desc_lbl := Label.new()
-	desc_lbl.text                = data["desc"]
-	desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	desc_lbl.add_theme_font_size_override("font_size", 15)
-	desc_lbl.add_theme_color_override("font_color", Color(0.75, 0.65, 0.5))
-	parent.add_child(desc_lbl)
+func _add_label(panel: Control, text: String, y: float, font_size: int, color: Color) -> void:
+	var lbl := Label.new()
+	lbl.text = text
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.position = Vector2(0, y)
+	lbl.size = Vector2(CARD.x, 0)
+	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_color_override("font_color", color)
+	panel.add_child(lbl)
 
 # --- Seleção por teclado e controle ---
 
@@ -158,6 +172,7 @@ func _select(idx: int) -> void:
 # Destaca o painel selecionado com borda dourada.
 func _update_selection() -> void:
 	for i in _panel_styles.size():
+		_pictures[i].modulate = Color.WHITE if i == _selected_index else Color(0.68, 0.64, 0.64)
 		var sty: StyleBoxFlat = _panel_styles[i]
 		if i == _selected_index:
 			sty.border_color        = Color(0.9, 0.75, 0.2)
