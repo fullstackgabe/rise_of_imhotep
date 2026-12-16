@@ -21,8 +21,7 @@ const TABS := [
 	]],
 	["UPGRADES", [
 		["Cartas", Vector2(90, 180), 330.0, ["up_speed", "up_force", "up_res", "up_res_hp", "up_fire", "up_regen", "up_regen_cut"]],
-		["Limite", Vector2(90, 497), 330.0, ["max_picks"]],
-		["Bônus por nível", Vector2(680, 497), 300.0, ["auto_hp", "auto_speed", "auto_regen"]],
+		["Bônus por nível", Vector2(90, 497), 330.0, ["auto_hp", "auto_speed", "auto_regen"]],
 	]],
 	["INIMIGOS", [
 		["Hordas", Vector2(90, 180), 330.0, ["mob_count", "mob_step", "mob_max", "mob_speed", "mob_speed_up", "mob_dmg", "mob_dmg_up", "mob_hp", "mob_hp_up", "grenades"]],
@@ -32,14 +31,13 @@ const TABS := [
 		["Reforços", Vector2(680, 180), 300.0, ["esc_count", "esc_step", "esc_speed", "esc_speed_up", "esc_speed_max", "esc_dmg", "esc_dmg_up", "esc_hp", "esc_hp_up", "esc_grenade"]],
 	]],
 	["SONS", [
-		["Geral", Vector2(90, 180), 300.0, ["snd_all", "snd_music", "snd_wind"]],
+		["Ambiente", Vector2(90, 180), 300.0, ["snd_music", "snd_wind"]],
 		["Efeitos", Vector2(680, 180), 300.0, ["snd_shoot", "snd_hit", "snd_die", "snd_hurt", "snd_level", "snd_bomb"]],
-		["Chefe", Vector2(90, 368), 300.0, ["snd_boss_in", "snd_boss_jump", "snd_boss_axe", "snd_boss_rage", "snd_boss_die"]],
+		["Chefe", Vector2(90, 326), 300.0, ["snd_boss_in", "snd_boss_jump", "snd_boss_axe", "snd_boss_rage", "snd_boss_die"]],
 	]],
 ]
 const TIER_NAMES := ["Nível 2 a 4", "Nível 5 a 8", "Nível 9 ou mais"]
 
-var _armed_t := 0.0         # s até a confirmação de restaurar expirar
 
 ## Na versão web (itch.io) os jogadores só ajustam os sons; a dificuldade fica para testar no PC (usuário 15/12).
 static var only_sounds := OS.has_feature("web")
@@ -53,7 +51,6 @@ var _by_keys := false       # moldura branca só para quem usa teclado/controle
 var _preview: Array = []    # linhas da tabela das hordas
 var _hint: Label
 var _reset: Button
-var _reset_armed := false
 var _hold_dir := 0          # − ou + apertado
 var _hold_cell := -1
 var _hold_t := 0.0
@@ -82,8 +79,9 @@ func _ready() -> void:
 		_tab_btns.append(b)
 	_hint = _label(self, "", Vector2(90, 664), 780, 16, DIM)
 	_reset = Button.new()
-	_reset.size = Vector2(260, 44)
-	_reset.position = Vector2(930, 654)
+	_reset.text = "Resetar tudo"
+	_reset.size = Vector2(150, 44)
+	_reset.position = Vector2(1040, 654)
 	_reset.focus_mode = Control.FOCUS_NONE
 	_reset.add_theme_font_size_override("font_size", 17)
 	_reset.pressed.connect(_on_reset)
@@ -182,7 +180,6 @@ func _add_preview(pos: Vector2) -> void:
 		for c in heads.size():
 			row.append(_label(_page, "", pos + Vector2(c * 94, 64 + w * 32), 90, 17, CREAM, HORIZONTAL_ALIGNMENT_CENTER))
 		_preview.append(row)
-	_label(_page, "Velocidade do jogador no começo: %d/s" % Balance.i("speed"), pos + Vector2(0, 366), 480, 15, DIM)
 
 # --- Valores ---
 
@@ -208,17 +205,9 @@ func _refresh() -> void:
 		for c in v.size():
 			_preview[w][c].text = str(v[c])
 	_reset.disabled = not Balance.any_changed()
-	_reset.text = "Certeza? Clique de novo" if _reset_armed else "Restaurar tudo ao padrão"
-	_paint(_reset, _reset_armed)
+	_paint(_reset, false)
 	_reset.add_theme_stylebox_override("disabled", Styles.flat(Color(0.1, 0.07, 0.04), 6))
-	if _cursor >= 0 and _tabs[_tab][0] != "SONS":
-		var c: Dictionary = _cells[_cursor]
-		var s: Array = Balance.SPEC[c.key]
-		_hint.text = "Padrão: %s   ·   de %s a %s" % [_text(Balance.default_of(c.key, c.tier), s[4]), _text(s[2], s[4]), _text(s[3], s[4])]
-	elif _tabs[_tab][0] == "SONS":
-		_hint.text = "O som está desligado: ligue no botão à direita." if Sfx.muted else "Mais perto de 0 é mais alto. Ao mudar, você ouve como ficou."
-	else:
-		_hint.text = "Vale na próxima partida. Em dourado: o que você mudou."
+	_hint.text = "O som está desligado: ligue no botão à direita." if Sfx.muted and _tabs[_tab][0] == "SONS" else ""
 
 func _paint(b: Button, armed: bool) -> void:
 	var col := Color(0.6, 0.15, 0.1) if armed else Color(0.3, 0.21, 0.07)
@@ -226,7 +215,7 @@ func _paint(b: Button, armed: bool) -> void:
 	b.add_theme_stylebox_override("hover", Styles.flat(col.lightened(0.15), 6))
 	b.add_theme_stylebox_override("pressed", Styles.flat(col.darkened(0.2), 6))
 
-## Mouse/toque: só a dica do rodapé acompanha, sem moldura (usuário 15/12).
+## Mouse/toque: sem moldura (usuário 15/12).
 func _hover(id: int) -> void:
 	_by_keys = false
 	_cursor = id
@@ -240,7 +229,6 @@ func _set_cursor(id: int) -> void:
 func _nudge(id: int, dir: int, times := 1) -> void:
 	var c: Dictionary = _cells[id]
 	Balance.put(c.key, c.tier, Balance.f(c.key, c.tier) + dir * times * float(Balance.SPEC[c.key][4]))
-	_reset_armed = false
 	_sample = c.key if c.key.begins_with("snd_") else ""
 	Sfx.update_music_volume()
 	_refresh()
@@ -264,24 +252,15 @@ func _stop_hold() -> void:
 		Balance.save_file()
 		_play_sample()
 
+## Volta tudo ao padrão na hora, sem confirmação (usuário 16/12).
 func _on_reset() -> void:
-	if not _reset_armed:
-		_reset_armed = true
-		_armed_t = 3.0
-	else:
-		_reset_armed = false
-		Balance.reset_all()
-		Sfx.update_music_volume()
+	Balance.reset_all()
+	Sfx.update_music_volume()
 	_refresh()
 
 # --- Teclado e controle ---
 
 func _process(delta: float) -> void:
-	if _armed_t > 0.0:
-		_armed_t -= delta
-		if _armed_t <= 0.0:
-			_reset_armed = false
-			_refresh()
 	if _hold_dir != 0:
 		_hold_t -= delta
 		if _hold_t <= 0.0:

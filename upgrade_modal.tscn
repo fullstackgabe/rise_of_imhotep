@@ -292,12 +292,6 @@ text = "ESCOLHER"
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
 
-[node name="Hint" type="Label" parent="Control/Panel/Margin/VBox"]
-text = "Clique em uma carta para aplicar o bônus"
-horizontal_alignment = 1
-theme_override_font_sizes/font_size = 11
-theme_override_colors/font_color = Color(0.38, 0.38, 0.52, 1)
-
 [connection signal="pressed" from="Control/Panel/Margin/VBox/Cards/SpeedCard/VBox/Btn" to="." method="_on_speed_pressed"]
 [connection signal="pressed" from="Control/Panel/Margin/VBox/Cards/ForceCard/VBox/Btn" to="." method="_on_force_pressed"]
 [connection signal="pressed" from="Control/Panel/Margin/VBox/Cards/ResCard/VBox/Btn" to="." method="_on_res_pressed"]

@@ -21,6 +21,8 @@ var _layers: Array = []   # [Sprite2D, velocidade]
 var _t := 0.0
 
 func _ready() -> void:
+	## a interpolação da física (ligada para a partida) atrasava o fundo em relação ao recorte: piscava e pulava (usuário 16/12)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	Sfx.play_music("music_menu")   ## música calma de menu; a partida troca para "music"
 	Styles.fit_menu(self)
@@ -35,13 +37,9 @@ func _process(delta: float) -> void:
 	for l in _layers:
 		var s: Sprite2D = l[0]
 		var w := float(s.texture.get_width())
-		## Rolagem suave: a região anda em px inteiros da arte e o resto (fração) vira um
-		## deslocamento do sprite em px de tela. Antes só a região andava, de 3,6 em 3,6 px
-		## de tela, e nas velocidades baixas parecia travando (usuário, 14/12/2026).
-		var off := fmod(_t * float(l[1]), w)
-		var whole := floorf(off)
-		s.region_rect.position.x = whole
-		s.position = Vector2(-roundf((off - whole) * _bg_scale), 0) - position
+		## Anda em px inteiros da TELA: assim o desenho todo desliza junto, sem colunas mudando de largura.
+		s.region_rect.position.x = roundf(fmod(_t * float(l[1]), w) * _bg_scale) / _bg_scale
+		s.position = -position
 
 ## O fundo cobre a tela toda, de qualquer formato.
 func _fit_background() -> void:
@@ -77,10 +75,10 @@ func _add_title() -> void:
 	title.add_theme_color_override("font_color",        Color(0.9, 0.75, 0.3))
 	title.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1))
 	title.add_theme_constant_override("shadow_offset_x", 3)
-	title.add_theme_constant_override("shadow_offset_y", 5)
+	title.add_theme_constant_override("shadow_offset_y", 3)
 	title.add_theme_color_override("font_outline_color", Color("3a1a0c"))
-	title.add_theme_constant_override("outline_size", 16)   ## destaca das pirâmides
-	title.add_theme_constant_override("shadow_outline_size", 16)
+	title.add_theme_constant_override("outline_size", 8)   ## destaca das pirâmides
+	title.add_theme_constant_override("shadow_outline_size", 8)
 	add_child(title)
 
 	var sub := Label.new()
@@ -89,7 +87,7 @@ func _add_title() -> void:
 	sub.size                   = Vector2(1280, 40)
 	sub.position               = Vector2(0, 280)
 	sub.add_theme_font_size_override("font_size", 22)
-	sub.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75))
+	sub.add_theme_color_override("font_color", Color.WHITE)   ## branco (usuário 16/12)
 	## contorno: sem ele a frase some quando as pirâmides passam atrás (usuário 15/12)
 	sub.add_theme_color_override("font_outline_color", Color(0.2, 0.08, 0.04))
 	sub.add_theme_constant_override("outline_size", 8)

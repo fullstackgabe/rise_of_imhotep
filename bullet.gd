@@ -9,6 +9,7 @@ func _ready() -> void:
 	damage = PlayerStats.bullet_dmg
 	get_tree().create_timer(3.0).timeout.connect(queue_free)
 	$Visual.texture = load("res://tiles/bullet.png")
+	$Visual.scale = Vector2.ONE * 0.75   ## só o desenho; a área de acerto não muda (usuário 16/12)
 	rotation = direction.angle()
 
 func _physics_process(_delta: float) -> void:

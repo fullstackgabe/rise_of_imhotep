@@ -184,7 +184,7 @@ const ENEMY_FEET := Vector2(0, 41)
 
 func _free_spot(pos: Vector2) -> Vector2:
 	var p := pos
-	for i in 20:
+	for i in 80:
 		if is_spot_free(p):
 			return p
 		p = spawn_point_near_player()
@@ -204,8 +204,10 @@ func is_spot_free(p: Vector2) -> bool:
 	for prop in get_tree().get_nodes_in_group("prop"):
 		var base: Vector2 = prop.get_meta("base", Vector2.INF)
 		var r: float = prop.get_meta("radius", 0.0)
-		## desenho fica acima da base: centro meio raio acima, folga de 30 px
-		if (p + ENEMY_FEET).distance_to(base - Vector2(0, r * 0.5)) < r + 30.0:
+		## desenho fica acima da base: centro meio raio acima, folga de 30 px. O lago é chão: centro na própria base
+		## (usuário 16/12: "não spawnar inimigos dentro do rio")
+		var lake: bool = prop.collision_layer == 16
+		if (p + ENEMY_FEET).distance_to(base if lake else base - Vector2(0, r * 0.5)) < r + 30.0:
 			return false
 	return true
 

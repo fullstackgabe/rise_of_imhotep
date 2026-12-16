@@ -27,7 +27,7 @@ func _ready() -> void:
 	_style_info_labels()
 	_update_hp()
 	_update_xp()
-	add_child(preload("res://exit_button.gd").new())
+	add_child(preload("res://pause_button.gd").new())
 	_start_at_level.call_deferred(Balance.i("start_level"))
 
 # --- Estilo das barras de HP e XP ---
@@ -93,9 +93,6 @@ func _start_at_level(target: int) -> void:
 func open_next_upgrade() -> void:
 	var modal = get_tree().get_first_node_in_group("upgrade_modal")
 	if _pending_levels <= 0 or modal == null or modal.visible or game_over.visible:
-		return
-	if not PlayerStats.any_upgrade_left():
-		_pending_levels = 0   ## tudo no máximo: só o ganho automático
 		return
 	_pending_levels -= 1
 	Sfx.play("level_up", 0.0, 0.0)   ## arpejo suave (de volta a pedido, 14/12)
@@ -197,7 +194,7 @@ func _show_end(title: String, color: Color, text: String) -> void:
 	msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	msg.set_anchors_preset(Control.PRESET_CENTER)
 	msg.offset_left = -400.0; msg.offset_right = 400.0
-	msg.offset_top = 30.0;    msg.offset_bottom = 75.0
+	msg.offset_top = 2.0;     msg.offset_bottom = 47.0   ## perto do título, longe do botão (usuário 15/12)
 	msg.add_theme_font_size_override("font_size", 32)
 	msg.add_theme_color_override("font_color", Color(0.9, 0.75, 0.3))
 	game_over.add_child(msg)

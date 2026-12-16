@@ -30,7 +30,6 @@ const SPEC := {
 	"up_fire":       ["Rajada (atira mais rápido)", [9, 10, 12], 0, 80, 1, "%"],
 	"up_regen":      ["Regeneração (cura extra)", [3, 4, 5], 0, 100, 1, ""],
 	"up_regen_cut":  ["Regeneração (cura mais rápido)", [15, 18, 20], 0, 80, 1, "%"],
-	"max_picks":     ["Vezes que dá para pegar cada carta", 5, 1, 50, 1, ""],
 	"auto_hp":       ["Vida", 10, 0, 200, 1, ""],
 	"auto_speed":    ["Velocidade", 2, 0, 50, 1, ""],
 	"auto_regen":    ["Cura", 1, 0, 50, 1, ""],
@@ -68,9 +67,8 @@ const SPEC := {
 	"esc_grenade":   ["Chance de vir granada", 60, 0, 100, 5, "%"],
 
 	## volume real de cada som em dB, usado por `Sfx`; no mínimo fica mudo
-	"snd_all":       ["Volume geral", 0.0, -40.0, 12.0, 0.5, "dB"],
 	"snd_music":     ["Música", -14.0, -40.0, 12.0, 0.5, "dB"],
-	"snd_wind":      ["Vento", -13.0, -40.0, 12.0, 0.5, "dB"],
+	"snd_wind":      ["Vento", -19.0, -40.0, 12.0, 0.5, "dB"],
 	"snd_shoot":     ["Tiro", -19.0, -40.0, 12.0, 0.5, "dB"],
 	"snd_hit":       ["Tiro acertando", -12.0, -40.0, 12.0, 0.5, "dB"],
 	"snd_die":       ["Inimigo morrendo", -11.0, -40.0, 12.0, 0.5, "dB"],

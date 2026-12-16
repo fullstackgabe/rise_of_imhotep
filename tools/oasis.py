@@ -52,20 +52,17 @@ for d in range(1, 8):
     fr = nx
 for (x,y),d in near.items():
     t = d + noise(x,y)*.6
-    if d <= 1: img[x,y] = hx("a77b4b")
-    elif t < 3.6: img[x,y] = hx("c08d55")
-    elif t < 6.4 and (x+y)%2 == 0: img[x,y] = hx("cf9d62")
+    if d <= 2: img[x,y] = hx("c8955a")
+    elif t < 4.6: img[x,y] = hx("d6a466")
 # margem de terra em camadas
 for x,y in bank:
     u = 1
     while (x,y-u) in bank: u += 1
     v = 1
     while (x,y+v) in bank: v += 1
-    t = u/(u+v) + noise(x*2,y)*.035
-    img[x,y] = ramp(["b98850","9a6a42","845535","6b4229","4b2c1c"], t, x, y)
-    if u == 1: img[x,y] = hx("d6a466")
-    if v == 1: img[x,y] = hx("38231a")
-    elif R.random() < .035: img[x,y] = hx("c08d55")
+    t = u/(u+v) + noise(x,y)*.02
+    img[x,y] = hx("a77b4b" if t < .4 else "8a5f3c")      # só dois tons
+    if v == 1: img[x,y] = hx("5c3c24")
 # água: rasa e clara na beira, funda no meio, sombra da margem em cima
 dw = dist(water); m = max(dw.values())
 for x,y in water:
@@ -73,10 +70,9 @@ for x,y in water:
     while (x,y-u) in water and u < 14: u += 1
     shade = 0
     if u < 14 and (x,y-u) in bank: shade = (14-u)/14
-    t = min(1, dw[x,y]/(m*.62)) + noise(x,y*2)*.05
-    img[x,y] = ramp(["a9dcc6","79c7b5","55ada3","3d938f","2d7a7c","24676c"], max(t, .5+shade*.5 if shade else 0), x, y)
-    if dw[x,y] == 1 and (x,y+1) not in water: img[x,y] = hx("e4f3e2")
-    if u == 1 and (x,y-1) in bank: img[x,y] = hx("1b4c52")
+    t = dw[x,y]/m + noise(x,y*2)*.025
+    img[x,y] = hx("8fd0c4" if t < .13 and not shade else "5fb3a6" if t < .42 else "3f958f")      # três tons lisos
+    if shade > .62: img[x,y] = hx("2f6f6a")
 # vitórias-régias
 def pad(cx, cy, r, flower=False):
     for y in range(-r,r+1):
@@ -87,7 +83,6 @@ def pad(cx, cy, r, flower=False):
                 if (x,y+1) and (x/(r*1.7))**2+((y+1)/(r*.95))**2 > 1: img[cx+x,cy+y+1] = hx("1f5a5e")
     if flower:
         for x,y,c in ((0,-2,"ffd9e2"),(-1,-1,"f0a3b8"),(0,-1,"fff3c9"),(1,-1,"f0a3b8"),(-2,-1,"d97f9b"),(2,-1,"d97f9b"),(0,0,"d97f9b"),(-1,0,"f0a3b8"),(1,0,"f0a3b8")): img[cx+x,cy+y] = hx(c)
-pad(55,74,3,True); pad(64,79,2); pad(49,80,2); pad(106,62,3); pad(113,66,2,True)
 # capim, juncos e pedras, de trás para a frente
 G = ["2f4420","3f5f2a","4f7a33","64913c","8fb556"]
 def tuft(cx, cy, n, h, reed=False):
@@ -110,10 +105,9 @@ def stone(cx, cy, r):
             q = (x/(r+1.6))**2+(y/(r+.4))**2
             if q <= 1: img[cx+x,cy+y] = hx("5c4a38" if y == r or x == r+1 else "cdb48b" if y < 0 and x < 1 else "a08763")
     for x in range(-r,r+4): img[cx+x,cy+r+1] = hx("b88450")
-items = [(24,36,4,9,1),(33,31,5,8,0),(43,28,3,6,0),(17,46,4,7,0),(60,25,4,7,0),(108,22,5,9,1),(117,27,4,7,0),(128,38,4,7,0),(134,50,4,8,1),(133,62,3,6,0),
- (24,66,4,7,0),(33,76,5,8,1),(38,86,4,7,0),(113,81,5,8,0),(122,75,4,9,1),(103,88,4,6,0),(148,66,3,5,0),(12,62,2,4,0),(78,90,3,5,0)]
+items = [(26,34,4,7,0),(33,30,3,5,0),(19,60,3,5,0),(127,36,4,7,0),(113,82,4,7,0),(121,76,3,5,0),(40,88,3,5,0)]
 for it in sorted(items, key=lambda t: t[1]): tuft(*it[:4], reed=bool(it[4]))
-for s in ((135,26,2),(96,93,2),(101,95,1),(20,73,2),(88,16,2),(94,15,1)): stone(*s)
+for s in ((136,27,2),(98,93,2),(92,15,1)): stone(*s)
 buf = bytearray(W*H*4)
 for (x,y),c in img.items():
     if 0<=x<W and 0<=y<H: buf[(y*W+x)*4:(y*W+x)*4+4] = bytes(c)+b"\xff"

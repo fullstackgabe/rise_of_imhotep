@@ -28,6 +28,8 @@ func _ready() -> void:
 	props.set_script(PropsScript)
 	add_child(props)
 	add_child(preload("res://wind.gd").new())
+	## chão e vento pulam junto com a câmera a cada quadro: interpolados, escorregariam
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_follow_camera()
 
 func _process(_delta: float) -> void:

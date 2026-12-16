@@ -2,7 +2,8 @@ extends Node2D
 
 const BULLET     = preload("res://bullet.tscn")
 const GUN_SCALE  = 0.7
-const MUZZLE_LOCAL := Vector2(34.4, 2.0)  # ponta do cano em espaço local do nó
+const MUZZLE := Vector2(31, -2)     # ponta do cano no desenho (px da arte, a partir do centro): vale também com a arma virada
+const BULLET_HALF := 7.0            # meia bala na tela: a traseira dela sai encostada na ponta
 
 var _sprite : Sprite2D
 
@@ -42,7 +43,7 @@ func _update_layer(facing: String) -> void:
 ## A bala sai da ponta do cano; se houver inimigo entre o corpo e a ponta, sai já em cima dele
 ## (senão atravessava quem estivesse colado).
 func _bullet_start() -> Vector2:
-	var muzzle := to_global(MUZZLE_LOCAL)
+	var muzzle := _sprite.to_global(MUZZLE) + Vector2.RIGHT.rotated(rotation) * BULLET_HALF
 	var near := []
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if e.global_position.distance_to(global_position) < 200.0:
@@ -60,8 +61,10 @@ func shoot() -> void:
 	var dir := Vector2.RIGHT.rotated(rotation)
 	var bullet = BULLET.instantiate()
 	bullet.direction = dir
-	bullet.global_position = _bullet_start()
+	## o jogador é desenhado um passo da física atrás (interpolação): sem descontar, andando a bala sai fora do cano
+	bullet.position = _bullet_start() - get_parent().velocity * get_physics_process_delta_time()
 	get_tree().current_scene.add_child(bullet)
+	bullet.reset_physics_interpolation()
 	## rajada rápida soma volume: cada tiro baixa junto com o intervalo (até −6 dB)
 	var burst_db := maxf(-6.0, 10.0 * log(PlayerStats.fire_rate / 0.25) / log(10.0))
 	Sfx.play("shoot", burst_db)   ## "Sniper Shot Muffled" (Freesound 815477, CC0), escolha do usuário 15/12

@@ -112,15 +112,11 @@ func play(name: String, extra_db := 0.0, pitch_jitter := 0.06) -> void:
 	p.pitch_scale = 1.0 + randf_range(-pitch_jitter, pitch_jitter)
 	p.play()
 
-## Volume real em dB do som, já com o geral; no mínimo das configurações fica mudo.
+## Volume real em dB do som; no mínimo das configurações fica mudo.
 func volume(key: String) -> float:
-	var db := 0.0
-	for k in ["snd_all", key]:
-		if k:
-			if Balance.f(k) <= Balance.SPEC[k][2]:
-				return -80.0
-			db += Balance.f(k)
-	return db
+	if key == "":
+		return 0.0
+	return -80.0 if Balance.f(key) <= Balance.SPEC[key][2] else Balance.f(key)
 
 func update_music_volume() -> void:
 	_music.volume_db = volume("snd_music")
@@ -132,8 +128,6 @@ func sample(key: String) -> void:
 			play_wind()
 		set_wind(1.0)
 		_sample_t = 2.0
-	elif key == "snd_all":
-		play("shoot", 0.0, 0.0)
 	elif VOLUME_KEY.find_key(key):
 		play(VOLUME_KEY.find_key(key), 0.0, 0.0)
 

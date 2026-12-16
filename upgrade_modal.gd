@@ -72,7 +72,7 @@ func _ready() -> void:
 	_card_icon("FireCard").texture   = load("res://icons/icon_fire_rate.png")
 	_card_icon("RegenCard").texture  = load("res://icons/icon_regen.png")
 
-	## largura fixa e centralizadas: quando sobram poucas cartas elas não esticam
+	## largura fixa e centralizadas
 	var cards: HBoxContainer = get_node("Control/Panel/Margin/VBox/Cards")
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	for c in cards.get_children():
@@ -99,7 +99,7 @@ func show_modal(level: int) -> void:
 	_level = level
 	get_node("Control/Panel/Margin/VBox/Header/LevelBadge").text = "NÍVEL %d" % level
 	get_node("Control/Panel/Margin/VBox/Header/Subtitle").text = \
-		"Você ganhou +%d vida máxima, +%d velocidade e +%d cura. Escolha mais um bônus:" \
+		"Você ganhou +%d de vida máxima, +%d de velocidade e +%d de cura. Escolha mais um bônus:" \
 		% [Balance.i("auto_hp"), Balance.i("auto_speed"), Balance.i("auto_regen")]
 	var t := PlayerStats.tier(level)
 	_card_bonus("SpeedCard").text = "+%d velocidade" % Balance.i("up_speed", t)
@@ -110,12 +110,8 @@ func show_modal(level: int) -> void:
 	_card_value("SpeedCard").text  = "Atual: %.0f"  % PlayerStats.speed
 	_card_value("ForceCard").text  = "Atual: %d"    % PlayerStats.bullet_dmg
 	_card_value("ResCard").text    = "Atual: %d"    % PlayerStats.resistance
-	_card_value("FireCard").text   = "Atual: %.2fs" % PlayerStats.fire_rate
+	_card_value("FireCard").text   = ("Atual: %.2fs" if PlayerStats.fire_rate >= 0.1 else "Atual: %.3fs") % PlayerStats.fire_rate
 	_card_value("RegenCard").text  = "Atual: %d a cada %.1fs" % [PlayerStats.regen_hp, PlayerStats.regen_rate]
-	var cards := {"speed": "SpeedCard", "force": "ForceCard", "resistance": "ResCard", "fire_rate": "FireCard", "regen": "RegenCard"}
-	for key in cards:
-		## no máximo (5 vezes) a carta some e ficam só as disponíveis (usuário 15/12)
-		get_node("Control/Panel/Margin/VBox/Cards/" + cards[key]).visible = PlayerStats.can_pick(key)
 	visible = true
 	get_tree().paused = true
 	Sfx.pause_music(true)   ## sem música enquanto escolhe a melhoria (usuário 14/12)

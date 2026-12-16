@@ -9,13 +9,14 @@ shader_type canvas_item;
 uniform sampler2D noise : repeat_enable, filter_linear;
 uniform vec2 center = vec2(0.0);
 uniform float gust = 0.5;
+uniform float clock = 0.0;
 uniform vec2 area = vec2(1360.0, 800.0);
 const float PX = 3.0;
 void fragment() {
 	vec2 cell = floor((center + (UV - 0.5) * area) / PX);
 	vec2 w = cell * PX;
-	float big = texture(noise, vec2(w.x / 1500.0 - TIME * 0.22, w.y / 520.0 + sin(w.x * 0.004 + TIME * 0.5) * 0.04)).r;
-	float small = texture(noise, vec2(w.x / 620.0 - TIME * 0.60, w.y / 210.0 + big * 0.5)).r;
+	float big = texture(noise, vec2(w.x / 1500.0 - clock * 0.22, w.y / 520.0 + sin(w.x * 0.004 + clock * 0.5) * 0.04)).r;
+	float small = texture(noise, vec2(w.x / 620.0 - clock * 0.60, w.y / 210.0 + big * 0.5)).r;
 	float d = big * 0.62 + small * 0.38;
 	float k = smoothstep(mix(0.66, 0.46, gust), mix(0.95, 0.80, gust), d);
 	k = floor(k * 5.0 + mod(cell.x + cell.y, 2.0) * 0.5) / 5.0;
@@ -25,6 +26,8 @@ void fragment() {
 var _dust: Sprite2D
 var _dust_mat: ShaderMaterial
 var _grains: CPUParticles2D
+const Props := preload("res://props.gd")
+var _clock := 0.0   ## relógio da poeira e dos coqueiros: para junto com a pausa
 var _t := randf() * 100.0
 
 func _ready() -> void:
@@ -60,6 +63,9 @@ func _process(delta: float) -> void:
 	## rajada: 0 (calmaria) a 1 (forte), sem período evidente
 	var gust := clampf(0.5 + 0.38 * sin(_t * 0.55) + 0.25 * sin(_t * 1.37 + 1.0), 0.0, 1.0)
 	_dust_mat.set_shader_parameter("gust", gust)
+	_clock += delta
+	_dust_mat.set_shader_parameter("clock", _clock)
+	Props.sway_palms(get_tree().get_nodes_in_group("palm"), delta, gust, _clock)
 	_dust_mat.set_shader_parameter("center", global_position)
 	_grains.modulate.a = 0.3 + 0.7 * gust
 	_grains.speed_scale  = 0.75 + 0.5 * gust

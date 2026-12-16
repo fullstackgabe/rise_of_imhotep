@@ -21,6 +21,8 @@ const GAP := 140.0
 const R_PYRAMID := 230.0
 const R_PALM    := 60.0
 const R_OASIS   := 230.0
+## Entre dois coqueiros, sempre, mesmo na beira do lago (usuário 16/12: "nascendo muito perto uns dos outros").
+const PALM_APART := 380.0
 
 ## O y-sort usa a posição do nó; jogador e múmias têm o nó no meio do corpo,
 ## ~40 px acima do pé. O nó do objeto fica 40 px acima da base para empatar.
@@ -54,12 +56,108 @@ void fragment() {
 		float len = 3.0 + floor(hash(vec2(seg, px.y)) * 6.0);
 		float life = sin(TIME * 1.1 + hash(vec2(seg, px.y + 7.0)) * 6.28);
 		vec4 above = texture(TEXTURE, UV - vec2(0.0, 4.0) * TEXTURE_PIXEL_SIZE);
-		if (hash(vec2(px.y, seg + 1.0)) > 0.80 && at < len && life > 0.0 && is_water(above))
+		if (hash(vec2(px.y, seg + 1.0)) > 0.90 && at < len && life > 0.0 && is_water(above))
 			c.rgb = (at < 1.0 || at >= len - 1.0 || life < 0.35) ? mix(c.rgb, vec3(0.56, 0.84, 0.78), 0.45) : vec3(0.66, 0.89, 0.82);
 	}
 	COLOR = c;
 }"
 static var _water_mat: ShaderMaterial
+
+## Coqueiro ao vento (usuário 16/12: "tem que seguir o vento", "bem realista"). `sway_palms` mede a mesma poeira que se
+## vê passar (`wind.gd`) no lugar de cada coqueiro e empurra duas molas: o tronco, pesado, enverga, passa do ponto
+## e volta balançando; as folhas, leves, respondem antes. O shader só desenha o resultado. O pé não mexe.
+const PALM_WIND := "
+shader_type canvas_item;
+uniform sampler2D art : filter_nearest;
+uniform float bend = 0.0;    // tronco: 0 reto, 1 bem envergado para a direita
+uniform float leaf = 0.0;    // folhas: o quanto estão empurradas
+uniform float force = 0.0;   // vento do momento: o tanto que elas tremem
+uniform float clock = 0.0;
+const vec2 HEART = vec2(32.0, 24.0);   // miolo da copa, de onde saem as folhas
+void vertex() {
+	float room = 18.0 * TEXTURE_PIXEL_SIZE.x;   // espaço à direita para a copa envergar sem ser cortada
+	VERTEX.x *= 1.0 + room;
+	UV.x *= 1.0 + room;
+}
+vec4 pick(vec2 p, vec2 size) {
+	return (p.x < 0.0 || p.y < 0.0 || p.x >= size.x || p.y >= size.y) ? vec4(0.0) : textureLod(art, p / size, 0.0);
+}
+bool fixed_part(vec4 c, float y) {   // coco (alfa 250, ver tools/palm_coconuts.py) ou tronco (marrom, abaixo da copa)
+	return c.a > 0.5 && (c.a < 0.99 || (y > 9.0 && c.r > c.g));
+}
+void fragment() {
+	vec2 size = 1.0 / TEXTURE_PIXEL_SIZE;
+	vec2 p = UV * size;
+	float up = clamp((86.0 - p.y) / 62.0, 0.0, 1.25);
+	p.x -= bend * 4.5 * pow(up, 1.6);
+	p.y -= bend * bend * 0.5 * up * up;   // envergado, o topo também desce um pouco
+	vec2 d = p - HEART;
+	float r = max(length(d), 0.001);
+	float trunk = smoothstep(27.0, 31.0, p.y) * (1.0 - smoothstep(5.0, 10.0, abs(d.x)));
+	float w = smoothstep(3.0, 28.0, r) * (1.0 - trunk) * (1.0 - smoothstep(56.0, 66.0, p.y));
+	vec2 turn = vec2(-d.y, d.x) / r;       // para que lado a folha gira em volta do miolo
+	float ang = atan(d.x, -d.y);           // cada folha tem seu ângulo: cada uma no seu tempo
+	float push = turn.x * leaf * 5.0;      // o vento gira cada folha para a direita, mais na ponta
+	float wave = sin(clock * 5.3 + ang * 4.0 - r * 0.20) + 0.6 * sin(clock * 8.9 + ang * 7.0 - r * 0.30);
+	vec4 still = pick(p, size);
+	p -= turn * w * (push + wave * 1.2 * force);
+	p.x -= leaf * 2.5 * w;
+	vec4 c = pick(p, size);
+	// cocos e tronco andam inteiros: a folha que passa não os amassa nem puxa pedaços deles; os cocos ficam embaixo dela
+	bool over = still.a < 0.99 && c.a > 0.5 && !fixed_part(c, d.y);
+	if (fixed_part(still, d.y) && !over) c = still;
+	else if (fixed_part(c, d.y)) c = still.a > 0.5 && d.y < 11.0 ? still : vec4(0.0);
+	c.a = step(0.5, c.a);
+	COLOR = c;
+}"
+const CROWN := Vector2(0, -150)   ## da posição do coqueiro até a copa
+static var _palm_shader: Shader
+static var _dust_img: Image
+
+static func _palm_material() -> ShaderMaterial:
+	if _palm_shader == null:
+		_palm_shader = Shader.new()
+		_palm_shader.code = PALM_WIND
+	var m := ShaderMaterial.new()
+	m.shader = _palm_shader
+	return m
+
+## Chamado por `wind.gd` a cada quadro.
+static func sway_palms(palms: Array, delta: float, gust: float, clock: float) -> void:
+	var dt := minf(delta, 0.05)
+	for palm in palms:
+		var force := _wind_at(palm.global_position + CROWN, gust, clock)
+		var s: Array = palm.get_meta("sway", [0.0, 0.0, 0.0, 0.0, 0.0])   ## tronco, velocidade, folhas, velocidade, tremor das folhas
+		s[1] += ((force - s[0]) * 9.0 - s[1] * 2.2) * dt
+		s[0] += s[1] * dt
+		s[3] += ((force - s[2]) * 38.0 - s[3] * 4.5 - s[1] * 2.0) * dt   ## o balanço do tronco também joga as folhas
+		s[2] += s[3] * dt
+		if force == 0.0 and absf(s[0]) + absf(s[1]) + absf(s[2]) + absf(s[3]) < 0.04:
+			s = [0.0, 0.0, 0.0, 0.0, s[4]]   ## assentou: parado de vez
+		s[4] = move_toward(s[4], force, dt * 1.2)   ## o tremor entra e sai aos poucos
+		palm.set_meta("sway", s)
+		var m: ShaderMaterial = palm.get_meta("mat")
+		m.set_shader_parameter("bend", s[0])
+		m.set_shader_parameter("leaf", s[2])
+		m.set_shader_parameter("force", s[4])
+		m.set_shader_parameter("clock", clock + palm.global_position.x * 0.013)
+
+## Força do vento (0 a 1) num ponto: a poeira que se VÊ passar ali (mesma conta e mesmos limites do shader de `wind.gd`).
+## mais a rajada geral da tela. Na calmaria sem poeira é zero: o coqueiro fica parado (usuário 16/12).
+static func _wind_at(at: Vector2, gust: float, clock: float) -> float:
+	var seen := 0.0
+	for i in 10:
+		var x := at.x + (i % 5 - 2) * 45.0
+		var y := at.y + (-25.0 if i < 5 else 45.0)
+		var big := _dust(x / 1500.0 - clock * 0.22, y / 520.0 + sin(x * 0.004 + clock * 0.5) * 0.04)
+		var d := big * 0.62 + _dust(x / 620.0 - clock * 0.60, y / 210.0 + big * 0.5) * 0.38
+		seen += smoothstep(lerpf(0.66, 0.46, gust), lerpf(0.95, 0.80, gust), d) / 10.0
+	return minf(1.0, smoothstep(0.40, 1.0, gust) * 0.5 + smoothstep(0.03, 0.40, seen) * (0.25 + 0.35 * gust))
+
+static func _dust(u: float, v: float) -> float:
+	if _dust_img == null:
+		_dust_img = preload("res://tiles/wind_noise.png").get_image()
+	return _dust_img.get_pixel(int(fposmod(u, 1.0) * _dust_img.get_width()) % _dust_img.get_width(), int(fposmod(v, 1.0) * _dust_img.get_height()) % _dust_img.get_height()).r
 
 var _chunks: Dictionary = {}   ## Vector2i -> Node2D
 
@@ -92,15 +190,17 @@ func _build_chunk(k: Vector2i) -> Node2D:
 	var roll := rng.randf()
 	if _is_oasis_chunk(k):
 		_try_add(holder, spot, _oasis, R_OASIS)
-		for i in rng.randi_range(2, 3):
-			var a := rng.randf() * TAU
+		var n := rng.randi_range(2, 3)
+		var turn := rng.randf() * TAU
+		for i in n:   ## repartidas em volta do lago
+			var a := turn + TAU * (i + rng.randf_range(-0.1, 0.1)) / n
 			## palmeiras do oásis ficam coladas na beira (sem o GAP com a água)
 			_try_add(holder, spot + Vector2(cos(a) * 300, sin(a) * 240), _palm, R_PALM, -GAP)
 	elif roll < 0.5:   ## era 0.35 (usuário 14/12: "não tá aparecendo mais pirâmides")
 		_try_add(holder, spot, _pyramid, R_PYRAMID)
 	else:
 		for i in rng.randi_range(2, 3):
-			_try_add(holder, spot + Vector2(rng.randf_range(-300, 300), rng.randf_range(-220, 220)), _palm, R_PALM)
+			_try_add(holder, spot + Vector2(rng.randf_range(-400, 400), rng.randf_range(-320, 320)), _palm, R_PALM)
 	## Palmeira solta extra em metade dos blocos, para o deserto não ficar vazio.
 	if rng.randf() < 0.5:
 		_try_add(holder, origin + Vector2(rng.randf_range(80, CHUNK - 80), rng.randf_range(120, CHUNK - 40)), _palm, R_PALM)
@@ -130,6 +230,8 @@ func _try_add(holder: Node2D, base: Vector2, maker: Callable, radius: float, gap
 	for h in _chunks.values() + [holder]:
 		for other in h.get_children():
 			var min_d: float = radius + float(other.get_meta("radius", 0.0)) + gap
+			if radius == R_PALM and other.get_meta("radius", 0.0) == R_PALM:
+				min_d = PALM_APART
 			if other.get_meta("base", Vector2.INF).distance_to(base) < min_d:
 				return
 	var node: Node2D = maker.call(base)
@@ -208,8 +310,7 @@ func _pyramid(base: Vector2) -> Node2D:
 	## Sombra separada do corpo (14/12/2026, usuário: "não tá andando por cima da sombra"): com a
 	## sombra dentro do mesmo sprite, quem pisava nela por trás da base ficava DEBAIXO da pirâmide
 	## no y-sort. Agora o corpo entra no y-sort e a sombra fica no chão (z 0, como o oásis).
-	var parts := _split_ground("pyramid", PYRAMID, func(_i: Image, _x: int, _y: int, c: Color) -> bool:
-		return c.is_equal_approx(PYR_SHADOW_COLOR))
+	var parts := _split_ground("pyramid", PYRAMID, _pyramid_ground)
 	_ground_sprite(b, parts[1], K, _content_bottom(PYRAMID))
 	_sliced_sprite(b, parts[0], K, _content_bottom(PYRAMID))
 	## pegada: contorno real da metade de baixo do desenho (base da pirâmide), não mais um
@@ -222,7 +323,17 @@ func _pyramid(base: Vector2) -> Node2D:
 ## Separa a parte "chão" (sombra/areia do pé) do resto do desenho. O chão vai num sprite em z 0
 ## (sempre embaixo de jogador, arma e múmias); o resto entra no y-sort. Cache por textura.
 const PYR_SHADOW_COLOR := Color8(176, 127, 76)
+const PYR_SHADOW_EDGE  := Color8(200, 149, 90)   ## areia na ponta da sombra: sem ela, essa linha inteira ia para o corpo e riscava quem pisava ali (16/12)
 static var _split_cache := {}
+
+## Sombra = só o trecho que vai até a borda direita do desenho. A argamassa entre os tijolos tem a
+## mesma cor: tirada junto, deixava furinhos por onde aparecia quem estava atrás da pirâmide.
+static func _pyramid_ground(img: Image, x: int, y: int, _c: Color) -> bool:
+	for xx in range(x, img.get_width()):
+		var p := img.get_pixel(xx, y)
+		if p.a > 0.5 and not p.is_equal_approx(PYR_SHADOW_COLOR) and not p.is_equal_approx(PYR_SHADOW_EDGE):
+			return false
+	return true
 
 static func _split_ground(key: String, tex: Texture2D, is_ground: Callable) -> Array:
 	if _split_cache.has(key):
@@ -250,6 +361,7 @@ func _sliced_sprite(b: Node2D, tex: Texture2D, scale_k: float, base_px: float) -
 	b.y_sort_enabled = true
 	var img := tex.get_image()
 	var origin := Vector2(-tex.get_width() * scale_k / 2.0, SORT_LIFT - base_px * scale_k)
+	var strips := []
 	for x0 in range(0, img.get_width(), SLICE_W):
 		var w := mini(SLICE_W, img.get_width() - x0)
 		var bottom := -1
@@ -258,8 +370,16 @@ func _sliced_sprite(b: Node2D, tex: Texture2D, scale_k: float, base_px: float) -
 				if img.get_pixel(x, y).a > 0.5:
 					bottom = maxi(bottom, y)
 					break
-		if bottom < 0:
-			continue
+		if bottom >= 0:
+			strips.append([x0, w, bottom])
+	## quinas: mesma base da faixa vizinha, senão quem encosta nelas aparece cortado
+	if strips.size() > 2:
+		strips[0][2] = strips[1][2]
+		strips[-1][2] = strips[-2][2]
+	for data in strips:
+		var x0: int = data[0]
+		var bottom: int = data[2]
+		var w: int = data[1]
 		var strip := Node2D.new()
 		strip.position = Vector2(0, (bottom + 1 - base_px) * scale_k)   ## y-sort pela base desta coluna
 		var s := Sprite2D.new()
@@ -305,8 +425,12 @@ func _palm(base: Vector2) -> Node2D:
 	## areia/sombra do pé no chão (usuário 14/12: "a arma tem que ficar por cima da sombra")
 	var parts := _split_ground("palm", PALM, _palm_ground)
 	_ground_sprite(b, parts[1], K, _content_bottom(PALM))
-	_sprite(b, parts[0], K, _content_bottom(PALM))
-	_rect_shape(b, Vector2(46, 30), Vector2(-2, -12))   ## pé do tronco + folga pro corpo do jogador não sobrepor o tronco (14/12)
+	var mat := _palm_material()
+	_sprite(b, parts[0], K, _content_bottom(PALM)).material = mat
+	mat.set_shader_parameter("art", parts[0])
+	b.set_meta("mat", mat)
+	b.add_to_group("palm")
+	_rect_shape(b, Vector2(28, 30), Vector2(-11, -12))   ## só o pé do tronco: dá para pisar na sombra, à direita (usuário 16/12)
 	return b
 
 func _oasis(base: Vector2) -> Node2D:

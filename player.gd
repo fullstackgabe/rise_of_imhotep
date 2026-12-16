@@ -1,6 +1,7 @@
 extends CharacterBody2D
 
-const WALK_FPS  := 10
+const WALK_FPS  := 16   ## na velocidade inicial; acompanha os upgrades (pé não patina)
+const WALK_SPEED := 200.0
 const GunScript := preload("res://gun.gd")
 const JoystickScript := preload("res://virtual_joystick.gd")
 const AIM_RANGE := 600.0  # alcance máximo da mira automática, em pixels
@@ -23,6 +24,7 @@ func _ready() -> void:
 	$Visual.sprite_frames = sf
 	$Visual.play("idle_south")
 	_gun = GunScript.new()
+	_gun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   ## vira de lado na hora, sem amassar
 	add_child(_gun)
 	## Celular: joystick virtual. PC: só teclado (WASD + setas).
 	## No editor, testar com Project Settings → Input Devices → Pointing → Emulate Touch From Mouse.
@@ -59,6 +61,7 @@ func _physics_process(delta: float) -> void:
 		if _stuck_t > 0.4:
 			_has_target = false
 	_facing = CharacterAnim.update_anim($Visual, direction, _facing)
+	$Visual.speed_scale = clampf(PlayerStats.speed / WALK_SPEED, 0.8, 1.5)
 
 	# Mira automática: aponta e atira no inimigo mais próximo (estilo Brotato)
 	var target := _nearest_enemy()

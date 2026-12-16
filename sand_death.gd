@@ -75,20 +75,29 @@ static func _ramp(cols: Array) -> Gradient:
 		g.add_point(float(i) / (cols.size() - 1), cols[i])
 	return g
 
+static var _pixel_tex: Texture2D   ## feitas uma vez só: numa granada morrem dezenas juntas
+static var _soft_tex: Texture2D
+
 static func _pixel() -> Texture2D:
+	if _pixel_tex:
+		return _pixel_tex
 	var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 	img.fill(Color.WHITE)
-	return ImageTexture.create_from_image(img)
+	_pixel_tex = ImageTexture.create_from_image(img)
+	return _pixel_tex
 
 ## Bolota de poeira em pixel art (círculo 24 px com borda pontilhada), não um degradê liso.
 static func _soft() -> Texture2D:
+	if _soft_tex:
+		return _soft_tex
 	var img := Image.create(24, 24, false, Image.FORMAT_RGBA8)
 	for y in 24:
 		for x in 24:
 			var d := Vector2(x - 11.5, y - 11.5).length() / 12.0
 			var a := 1.0 if d < 0.6 else (0.6 if d < 0.85 and (x + y) % 2 == 0 else 0.0)
 			img.set_pixel(x, y, Color(1, 1, 1, a))
-	return ImageTexture.create_from_image(img)
+	_soft_tex = ImageTexture.create_from_image(img)
+	return _soft_tex
 
 func _process(delta: float) -> void:
 	_t += delta

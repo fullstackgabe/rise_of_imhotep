@@ -75,6 +75,7 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 	panel.size     = Vector2(280, 420)
 	panel.position = pos
 	panel.add_theme_stylebox_override("panel", panel_sty)
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND   ## mãozinha, igual aos botões do menu (usuário 16/12)
 	add_child(panel)
 
 	# Layout vertical interno

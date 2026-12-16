@@ -136,25 +136,46 @@ def dunes(top_base, terms, seed, palette, stripe_every):
 
 
 # ---------------------------------------------------------------- morros escuros + palmeiras
+PALM_MID, PALM_RIM = hx("4a1d22"), hx("a8482f")   # volume e luz do pôr do sol, vinda da direita
+
+
 def palm(img, bx, by, h, lean, seed):
+    """Coqueiro (refeito 16/12, usuário: "melhore esses coqueiros"): tronco curvo que afina, com anéis, e folhas em
+    arco com folíolos pendurados, as de trás mais curtas. Silhueta escura com fio de luz do lado do sol."""
     r = random.Random(seed)
-    tx, ty = bx, by
-    for i in range(h):                                  # tronco curvo
+    k = h / 46.0
+    for i in range(h + 1):                              # tronco
         t = i / h
-        x = bx + int(lean * t * t)
-        y = by - i
-        put(img, x, y, PALM); put(img, x + 1, y, PALM)
-        tx, ty = x, y
-    for ang in (-160, -130, -100, -70, -40, -15, 15, 200):   # folhas caídas
-        a = math.radians(ang + r.uniform(-8, 8)); L = r.randint(14, 20)
-        for i in range(L):
-            droop = (i / L) ** 2 * 7
-            x = tx + int(math.cos(a) * i); y = ty + int(math.sin(a) * i * 0.6 + droop)
-            put(img, x, y, PALM); put(img, x, y + 1, PALM)
-            if i % 3 == 1:
-                put(img, x, y + 1, PALM); put(img, x, y - 1, PALM)
-    for dx in (-1, 0, 1):
-        put(img, tx + dx, ty, PALM)
+        x = bx + lean * (t ** 1.7); half = 2.6 * (1 - t) ** 2 * k + 1.1
+        x0, x1 = int(round(x - half)), int(round(x + half))
+        for xx in range(x0, x1 + 1):
+            c = PALM_RIM if xx == x1 and i % 4 != 0 else (PALM_MID if i % 4 == 0 and xx > x0 else PALM)
+            put(img, xx, by - i, c)
+    tx, ty = bx + lean, by - h
+
+    def frond(dx, rise, drop, back):
+        """arco do miolo até (dx, drop), subindo `rise` no meio"""
+        n = int(abs(dx) * 1.6 + drop + 10); last = None
+        for s in range(n + 1):
+            u = s / n
+            x = tx + dx * (1 - (1 - u) ** 1.35)
+            y = ty - rise * 4 * u * (1 - u) * (1 - 0.25 * u) + drop * u ** 2.2
+            p = (int(round(x)), int(round(y)))
+            if p == last: continue
+            last = p
+            size = math.sin(math.pi * min(1.0, u * 0.86 + 0.14)) * (4.5 if back else 7.5) * k + 0.6
+            size *= 1.0 if p[0] % 2 or u < 0.5 else 0.62            # folíolos: um comprido, um curto
+            side = 1 if dx > 0 else -1
+            for q in range(int(round(size)) + 1):
+                put(img, p[0] + (side if q > size * 0.6 else 0), p[1] + q, PALM_MID if back else PALM)
+            if not back and 0.08 < u < 0.93: put(img, p[0], p[1], PALM_RIM if dx > 0 else PALM_MID)
+
+    j = lambda v: (v + r.uniform(-1.2, 1.2)) * k
+    for dx, rise, drop in ((-15, 11, 6), (14, 12, 4)): frond(j(dx), j(rise), j(drop), True)
+    for dx, rise, drop in ((-25, 8, 8), (26, 8, 9), (-19, 3, 17), (20, 3, 18), (-9, 12, -3), (11, 11, -2)): frond(j(dx), j(rise), j(drop), False)
+    for dx, dy in ((-2, 1), (1, 2), (3, 0)):             # cocos
+        for a in (0, 1):
+            for b in (0, 1): put(img, int(tx + dx * k) + a, int(ty + dy * k) + b + 1, PALM_MID if a and not b else PALM)
 
 
 def hills():
@@ -171,7 +192,7 @@ def hills():
         tops.append(int(best))
         for y in range(max(0, int(best)), H):
             put(img, x, y, DARK if (y - best) > 3 or (x + y) % 3 else DARK2)
-    for i, (bx, h, lean) in enumerate(((30, 34, 6), (52, 24, -4), (388, 30, -6), (256, 32, 6), (240, 22, -5))):
+    for i, (bx, h, lean) in enumerate(((14, 50, 9), (44, 34, -7), (384, 46, -9), (262, 46, 8), (238, 32, -6))):
         palm(img, bx, tops[bx % W] + 2, h, lean, 50 + i)
     return img
 
