@@ -163,7 +163,7 @@ def roll(img, dx):
 
 def hills():
     img = canvas()
-    bumps = ((20, 158, 50), (250, 176, 34), (380, 166, 42))   # centro x, topo y, meia largura
+    bumps = ((20, 158, 50), (207, 173, 108), (380, 166, 42))   # centro x, topo y, meia largura
     tops = []
     for x in range(W):
         best = H + 5
@@ -175,7 +175,7 @@ def hills():
         tops.append(int(best))
         for y in range(max(0, int(best)), H):
             put(img, x, y, DARK if (y - best) > 3 or (x + y) % 3 else DARK2)
-    for bx, h, lean in ((18, 31, 5), (384, 29, -5), (261, 29, 5), (236, 20, -4)):
+    for bx, h, lean in ((12, 31, 5), (45, 21, 4), (374, 29, -5), (400, 21, 4)):
         palm(img, bx, tops[bx % W] + 1, h, lean)
     return img
 
