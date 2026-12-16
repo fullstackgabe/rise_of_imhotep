@@ -25,6 +25,7 @@ func _build_ui() -> void:
 	_add_character_panels()
 	_add_hint_label()
 	_add_back_button()
+	_add_confirm_button()
 
 func _add_background() -> void:
 	var bg := ColorRect.new()
@@ -65,6 +66,40 @@ func _add_back_button() -> void:
 	back.position.y = 57.0   ## na linha do título
 	add_child(back)
 
+var _confirm_btn: Button
+
+## Botão Confirmar embaixo dos cartões, no mesmo estilo dos botões da tela inicial; apagado até escolher.
+func _add_confirm_button() -> void:
+	var btn := Button.new()
+	btn.text = "CONFIRMAR"
+	btn.size = Vector2(300, 66)
+	btn.position = Vector2(490, 640)
+	btn.focus_mode = Control.FOCUS_NONE   ## Enter já confirma pelo _unhandled_input
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn.add_theme_font_size_override("font_size", 23)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load("res://backgrounds/button_%s.png" % ("normal" if state == "disabled" else state))
+		if state == "pressed":
+			sb.content_margin_top = 4.0
+		btn.add_theme_stylebox_override(state, sb)
+	for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		btn.add_theme_color_override(c, Color("ffe9a8"))
+	btn.add_theme_color_override("font_color", Color("f3cd74"))
+	btn.add_theme_color_override("font_disabled_color", Color("f3cd74"))
+	btn.add_theme_color_override("font_outline_color", Color("1a0d07"))
+	btn.add_theme_constant_override("outline_size", 6)
+	btn.pressed.connect(_start_game)
+	add_child(btn)
+	_confirm_btn = btn
+	_update_confirm()
+
+func _update_confirm() -> void:
+	if _confirm_btn:
+		_confirm_btn.disabled = _selected_index < 0
+		_confirm_btn.modulate.a = 0.45 if _confirm_btn.disabled else 1.0
+
 func _go_back() -> void:
 	get_tree().change_scene_to_file("res://title_screen.tscn")
 
@@ -86,14 +121,11 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 	_add_label(panel, data["name"], 324, 26, data["color"])
 	_add_label(panel, data["desc"], 366, 18, Color(0.85, 0.76, 0.6))
 
-	# Seleciona ao passar o mouse por cima
-	panel.mouse_entered.connect(func(): _select(idx))
-
-	# Inicia partida ao clicar no painel
+	# Clique/toque só marca o personagem; quem inicia é o botão Confirmar (usuário 16/12: no celular
+	# o toque já iniciava e a borda nem chegava a mudar)
 	panel.gui_input.connect(func(event: InputEvent):
-		if event is InputEventMouseButton and event.pressed:
-			_select(idx)   ## no toque não há "passar o mouse": escolhe o tocado
-			_start_game())
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			_select(idx))
 
 	# Guarda o style para poder atualizar a borda ao selecionar
 	_panel_styles.append(panel_sty)
@@ -170,6 +202,7 @@ func _select(idx: int) -> void:
 		pass   ## som ao trocar de personagem removido (usuário 14/12: "tá ruim")
 	_selected_index = idx
 	_update_selection()
+	_update_confirm()
 
 # Destaca o painel selecionado com borda dourada.
 func _update_selection() -> void:
