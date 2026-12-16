@@ -12,9 +12,6 @@ var _regen_timer := 0.0
 var _facing      := "south"
 var _gun         : Node2D
 var _joystick    : CanvasLayer   # joystick virtual de toque/clique
-var _move_target := Vector2.ZERO  # toque rápido: anda até esse ponto do mundo
-var _has_target  := false
-var _stuck_t     := 0.0           # parado contra um objeto → desiste do destino
 
 func _ready() -> void:
 	add_to_group("player")
@@ -31,7 +28,6 @@ func _ready() -> void:
 	if DisplayServer.is_touchscreen_available():
 		_joystick = JoystickScript.new()
 		add_child(_joystick)
-		_joystick.tapped.connect(_on_tap)
 
 # --- Movimento ---
 
@@ -45,21 +41,8 @@ func _physics_process(delta: float) -> void:
 		direction = stick   ## analógico: direção exata, não só 8 lados
 	if direction == Vector2.ZERO and _joystick:
 		direction = _joystick.direction
-	if direction != Vector2.ZERO:
-		_has_target = false          # teclado/joystick cancelam o "andar até aqui"
-	elif _has_target:
-		var to := _move_target - global_position
-		if to.length() < 10.0:
-			_has_target = false
-		else:
-			direction = to.normalized()
 	velocity = direction.normalized() * PlayerStats.speed if direction != Vector2.ZERO else Vector2.ZERO
-	var before := global_position
 	move_and_slide()
-	if _has_target:
-		_stuck_t = _stuck_t + delta if global_position.distance_to(before) < 0.5 else 0.0
-		if _stuck_t > 0.4:
-			_has_target = false
 	_facing = CharacterAnim.update_anim($Visual, direction, _facing)
 	$Visual.speed_scale = clampf(PlayerStats.speed / WALK_SPEED, 0.8, 1.5)
 
@@ -142,8 +125,3 @@ func _do_blink() -> void:
 		await get_tree().create_timer(0.1).timeout
 	is_blinking = false
 
-## Toque rápido na tela (joystick): converte a posição da tela para o mundo e anda até lá.
-func _on_tap(screen_pos: Vector2) -> void:
-	_move_target = get_viewport().get_canvas_transform().affine_inverse() * screen_pos
-	_has_target = true
-	_stuck_t = 0.0
