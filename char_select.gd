@@ -102,8 +102,8 @@ func _add_confirm_button() -> void:
 const CONFIRM_POS := Vector2(490, 612)
 
 func _update_confirm() -> void:
-	## botão Iniciar só no celular; no PC é clique no cartão, Enter ou controle (usuário 16/12)
-	if _confirm_btn == null or _selected_index < 0 or not DisplayServer.is_touchscreen_available():
+	## botão Iniciar em todos os aparelhos, aparece depois de escolher (usuário 16/12)
+	if _confirm_btn == null or _selected_index < 0:
 		return
 	if _confirm_btn.visible:
 		return
@@ -143,9 +143,7 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 			_select(idx))
 	panel.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_select(idx)
-			if not DisplayServer.is_touchscreen_available():
-				_start_game())   ## no PC o clique já inicia; no celular o toque só marca e quem inicia é o botão
+			_select(idx))   ## clique/toque só marca; quem inicia é o botão Iniciar, Enter ou controle (usuário 16/12)
 
 	# Guarda o style para poder atualizar a borda ao selecionar
 	_panel_styles.append(panel_sty)
