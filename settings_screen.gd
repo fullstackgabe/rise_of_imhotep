@@ -10,6 +10,8 @@ const ROW_H := 43.0       # altura da linha: a maior que cabe, para o dedo no ce
 const ROW_H_CARDS := 39.0 # na aba Upgrades, que tem mais linhas
 const CELL_W := 190.0
 const CELL_GAP := 24.0
+const LEFT := 90.0         # margem dos textos; seta de voltar e abas seguem ela
+const TAB_W := 208.0       # 5 abas de ponta a ponta do conteúdo (90 a 1170)
 const BTN_W := 58.0       # largura do − e do +
 
 ## aba: blocos [título, posição, largura do nome, chaves]
@@ -39,9 +41,8 @@ const TABS := [
 const TIER_NAMES := ["Nível 2 a 4", "Nível 5 a 8", "Nível 9 ou mais"]
 
 
-## Na versão web (itch.io) os jogadores só ajustam os sons; a dificuldade fica para testar no PC (usuário 15/12).
-static var only_sounds := OS.has_feature("web")
-var _tabs: Array = TABS.filter(func(t): return not only_sounds or t[0] == "SONS")
+## Todas as abas em todas as versões, também no itch.io (usuário 16/12).
+var _tabs: Array = TABS
 var _tab := 0
 var _page: Control
 var _tab_btns: Array[Button] = []
@@ -69,9 +70,10 @@ func _ready() -> void:
 	add_child(Styles.back_button(_go_back))
 	for t in _tabs.size():
 		var b := Button.new()
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.text = _tabs[t][0]
-		b.size = Vector2(200, 44)
-		b.position = Vector2(640 - _tabs.size() * 105 + 5 + t * 210, 108)
+		b.size = Vector2(TAB_W, 44)
+		b.position = Vector2(LEFT + t * (TAB_W + 10.0), 108)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(_show_tab.bind(t))
@@ -81,7 +83,7 @@ func _ready() -> void:
 	_reset = Button.new()
 	_reset.text = "Resetar tudo"
 	_reset.size = Vector2(150, 44)
-	_reset.position = Vector2(1040, 654)
+	_reset.position = Vector2(1020, 654)
 	_reset.focus_mode = Control.FOCUS_NONE
 	_reset.add_theme_font_size_override("font_size", 17)
 	_reset.pressed.connect(_on_reset)
@@ -152,6 +154,7 @@ func _add_cell(key: String, tier: int, pos: Vector2) -> void:
 	_page.add_child(box)
 	for side in [-1, 1]:
 		var b := Button.new()
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		b.text = "−" if side < 0 else "+"
 		b.size = Vector2(BTN_W, _row_h() - 5)
 		b.position.x = 0.0 if side < 0 else CELL_W - BTN_W
@@ -205,6 +208,7 @@ func _refresh() -> void:
 		for c in v.size():
 			_preview[w][c].text = str(v[c])
 	_reset.disabled = not Balance.any_changed()
+	_reset.mouse_default_cursor_shape = Control.CURSOR_ARROW if _reset.disabled else Control.CURSOR_POINTING_HAND
 	_paint(_reset, false)
 	_reset.add_theme_stylebox_override("disabled", Styles.flat(Color(0.1, 0.07, 0.04), 6))
 	_hint.text = "O som está desligado: ligue no botão à direita." if Sfx.muted and _tabs[_tab][0] == "SONS" else ""

@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Botão de pausa embaixo do de som, só na partida: para o jogo e oferece continuar ou sair para o menu
+## Botão de pausa no meio da lateral direita, só na partida (o de som fica só nos menus): para o jogo e oferece continuar ou sair para o menu
 ## (usuário 16/12; substituiu a casinha). Também abre e fecha com P, Esc, Tab, Start ou Select/View.
 
 const GOLD := Color(0.9, 0.75, 0.3)
@@ -10,14 +10,15 @@ var _stay: Button
 var _cursor_mode := Input.MOUSE_MODE_HIDDEN
 
 func _ready() -> void:
-	layer = 45   ## acima do HUD, abaixo do botão de som
+	layer = 45   ## acima do HUD
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_btn = Button.new()
+	_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_btn.focus_mode = Control.FOCUS_NONE
 	_btn.size = Vector2(48, 48)
 	_btn.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
 	_btn.offset_left = -60.0; _btn.offset_right = -12.0
-	_btn.offset_top = 34.0;   _btn.offset_bottom = 82.0   ## embaixo do botão de som
+	_btn.offset_top = -24.0;  _btn.offset_bottom = 24.0
 	var over := Styles.flat(Color(0, 0, 0, 0.65), 24, 0)
 	_btn.add_theme_stylebox_override("normal", Styles.flat(Color(0, 0, 0, 0.45), 24, 0))
 	_btn.add_theme_stylebox_override("hover", over)
@@ -27,6 +28,10 @@ func _ready() -> void:
 			_btn.draw_rect(Rect2(x, 13, 6, 22), Color(1, 0.95, 0.8)))
 	_btn.pressed.connect(_open.bind(false))
 	add_child(_btn)
+	Sfx.show_button(false)
+
+func _exit_tree() -> void:
+	Sfx.show_button(true)
 
 func _process(_delta: float) -> void:
 	_btn.visible = not get_tree().paused   ## some na pausa, na escolha de upgrade e no fim de jogo
@@ -76,8 +81,29 @@ func _open(by_keys: bool) -> void:
 	for side in [SIDE_TOP, SIDE_BOTTOM]:
 		_stay.set_focus_neighbor(side, _stay.get_path_to(leave))
 		leave.set_focus_neighbor(side, leave.get_path_to(_stay))
+	var sound := _sound_button(box)
+	_stay.set_focus_neighbor(SIDE_TOP, _stay.get_path_to(sound))
+	leave.set_focus_neighbor(SIDE_BOTTOM, leave.get_path_to(sound))
+	sound.set_focus_neighbor(SIDE_BOTTOM, sound.get_path_to(_stay))
+	sound.set_focus_neighbor(SIDE_TOP, sound.get_path_to(leave))
 	if by_keys:
 		_stay.grab_focus()
+
+## Ligar/desligar o som, no canto da janela (usuário 16/12): na partida não há botão de som.
+func _sound_button(parent: Node) -> Button:
+	var b := Button.new()
+	b.position = Vector2(324, 8)
+	b.size = Vector2(48, 48)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	for state in ["hover", "pressed"]:
+		b.add_theme_stylebox_override(state, Styles.flat(Color(0.3, 0.21, 0.07), 24, 0))
+	b.add_theme_stylebox_override("focus", Styles.bordered(Color.TRANSPARENT, Color.WHITE, 24, 3))
+	b.draw.connect(Sfx.draw_speaker.bind(b))
+	b.pressed.connect(Sfx.toggle_mute)
+	Sfx.mute_changed.connect(b.queue_redraw)
+	parent.add_child(b)
+	return b
 
 func _button(parent: Node, text: String, y: float, color: Color, action: Callable) -> Button:
 	var b := Button.new()

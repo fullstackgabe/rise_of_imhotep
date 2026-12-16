@@ -18,7 +18,6 @@ var _stuck_t     := 0.0           # parado contra um objeto → desiste do desti
 
 func _ready() -> void:
 	add_to_group("player")
-	scale = Vector2(2.0, 2.0)
 	var sf := SpriteFrames.new()
 	CharacterAnim.setup_walk_dirs(sf, PlayerStats.selected_character, WALK_FPS)
 	$Visual.sprite_frames = sf
@@ -26,6 +25,7 @@ func _ready() -> void:
 	_gun = GunScript.new()
 	_gun.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   ## vira de lado na hora, sem amassar
 	add_child(_gun)
+	_gun.aim_dir(PI / 2.0, _facing)   ## já começa apontada para onde ele olha
 	## Celular: joystick virtual. PC: só teclado (WASD + setas).
 	## No editor, testar com Project Settings → Input Devices → Pointing → Emulate Touch From Mouse.
 	if DisplayServer.is_touchscreen_available():

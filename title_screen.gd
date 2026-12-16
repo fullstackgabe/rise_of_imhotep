@@ -29,6 +29,7 @@ func _ready() -> void:
 	_add_background()
 	get_viewport().size_changed.connect(_fit_background)
 	_fit_background()
+	_process(0.0)   ## fundo no lugar já no primeiro quadro (em tela larga saía deslocado, usuário 16/12)
 	_add_title()
 	_add_start_button()
 

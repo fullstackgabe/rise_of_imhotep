@@ -164,6 +164,7 @@ var _chunks: Dictionary = {}   ## Vector2i -> Node2D
 func _ready() -> void:
 	y_sort_enabled = true
 	z_index = 1   ## mesmo z do jogador e das múmias, senão o y-sort não vale entre eles
+	_process.call_deferred(0.0)   ## cenário pronto já no primeiro quadro
 
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_2d()

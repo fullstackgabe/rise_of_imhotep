@@ -108,6 +108,7 @@ theme_override_colors/font_color = Color(0.42, 0.46, 0.58, 1)
 size_flags_vertical = 3
 
 [node name="Btn" type="Button" parent="Control/Panel/Margin/VBox/Cards/SpeedCard/VBox"]
+mouse_default_cursor_shape = 2
 text = "ESCOLHER"
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
@@ -153,6 +154,7 @@ theme_override_colors/font_color = Color(0.55, 0.48, 0.40, 1)
 size_flags_vertical = 3
 
 [node name="Btn" type="Button" parent="Control/Panel/Margin/VBox/Cards/ForceCard/VBox"]
+mouse_default_cursor_shape = 2
 text = "ESCOLHER"
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
@@ -198,6 +200,7 @@ theme_override_colors/font_color = Color(0.40, 0.55, 0.44, 1)
 size_flags_vertical = 3
 
 [node name="Btn" type="Button" parent="Control/Panel/Margin/VBox/Cards/ResCard/VBox"]
+mouse_default_cursor_shape = 2
 text = "ESCOLHER"
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
@@ -243,6 +246,7 @@ theme_override_colors/font_color = Color(0.50, 0.42, 0.58, 1)
 size_flags_vertical = 3
 
 [node name="Btn" type="Button" parent="Control/Panel/Margin/VBox/Cards/FireCard/VBox"]
+mouse_default_cursor_shape = 2
 text = "ESCOLHER"
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13
@@ -288,6 +292,7 @@ theme_override_colors/font_color = Color(0.40, 0.55, 0.52, 1)
 size_flags_vertical = 3
 
 [node name="Btn" type="Button" parent="Control/Panel/Margin/VBox/Cards/RegenCard/VBox"]
+mouse_default_cursor_shape = 2
 text = "ESCOLHER"
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 13

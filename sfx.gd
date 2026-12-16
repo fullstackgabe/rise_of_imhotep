@@ -39,13 +39,14 @@ func _ready() -> void:
 	AudioServer.set_bus_mute(0, muted)
 	_build_mute_button()
 
-# --- Botão de som (alto-falante), meio da lateral direita, em todas as telas (usuário 15/12; no canto de baixo fica o tela cheia do itch.io) ---
+# --- Botão de som (alto-falante), meio da lateral direita, só nos menus (na partida esse lugar é da pausa, usuário 16/12; no canto de baixo fica o tela cheia do itch.io) ---
 
 func _build_mute_button() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 50   ## acima do HUD e das telas de início/fim; abaixo do aviso de girar (100)
 	add_child(layer)
 	_mute_btn = Button.new()
+	_mute_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	_mute_btn.focus_mode = Control.FOCUS_NONE   ## Enter/espaço não alternam o som sem querer
 	_mute_btn.custom_minimum_size = Vector2(48, 48)
 	_mute_btn.size = Vector2(48, 48)
@@ -59,16 +60,22 @@ func _build_mute_button() -> void:
 	sbh.bg_color = Color(0, 0, 0, 0.65)
 	_mute_btn.add_theme_stylebox_override("hover", sbh)
 	_mute_btn.add_theme_stylebox_override("pressed", sbh)
-	_mute_btn.draw.connect(_draw_speaker)
+	_mute_btn.draw.connect(draw_speaker.bind(_mute_btn))
+	mute_changed.connect(_mute_btn.queue_redraw)
 	_mute_btn.pressed.connect(toggle_mute)
 	layer.add_child(_mute_btn)
 
-## M alterna o som. O cursor fica escondido na partida: mexer o mouse mostra, para alcançar o botão.
+func show_button(on: bool) -> void:
+	_mute_btn.visible = on
+
+## M alterna o som, também na partida. O cursor fica escondido na partida: mexer o mouse mostra, para alcançar o botão.
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		toggle_mute()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+signal mute_changed
 
 func toggle_mute() -> void:
 	muted = not muted
@@ -76,23 +83,23 @@ func toggle_mute() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "muted", muted)
 	cfg.save(SETTINGS)
-	_mute_btn.queue_redraw()
+	mute_changed.emit()
 	if not muted:
 		play("ui_click")
 
 ## Alto-falante desenhado em código (sem depender de fonte com emoji); mudo = X vermelho.
-func _draw_speaker() -> void:
+func draw_speaker(btn: Button) -> void:
 	var c := Vector2(24, 24)
 	var col := Color(1, 0.95, 0.8)
-	_mute_btn.draw_rect(Rect2(c + Vector2(-13, -5), Vector2(7, 10)), col)
-	_mute_btn.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -5), c + Vector2(2, -12), c + Vector2(2, 12), c + Vector2(-6, 5)]), col)
+	btn.draw_rect(Rect2(c + Vector2(-13, -5), Vector2(7, 10)), col)
+	btn.draw_colored_polygon(PackedVector2Array([c + Vector2(-6, -5), c + Vector2(2, -12), c + Vector2(2, 12), c + Vector2(-6, 5)]), col)
 	if muted:
 		var red := Color(1, 0.35, 0.3)
-		_mute_btn.draw_line(c + Vector2(6, -6), c + Vector2(15, 6), red, 3.0)
-		_mute_btn.draw_line(c + Vector2(15, -6), c + Vector2(6, 6), red, 3.0)
+		btn.draw_line(c + Vector2(6, -6), c + Vector2(15, 6), red, 3.0)
+		btn.draw_line(c + Vector2(15, -6), c + Vector2(6, 6), red, 3.0)
 	else:
-		_mute_btn.draw_arc(c + Vector2(2, 0), 7.0, -0.9, 0.9, 12, col, 2.5)
-		_mute_btn.draw_arc(c + Vector2(2, 0), 12.0, -0.9, 0.9, 16, col, 2.5)
+		btn.draw_arc(c + Vector2(2, 0), 7.0, -0.9, 0.9, 12, col, 2.5)
+		btn.draw_arc(c + Vector2(2, 0), 12.0, -0.9, 0.9, 16, col, 2.5)
 
 func _stream(name: String) -> AudioStream:
 	if not _cache.has(name):

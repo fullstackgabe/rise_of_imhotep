@@ -59,7 +59,9 @@ func _add_hint_label() -> void:
 
 ## Setinha de voltar ao título (usuário 15/12); Esc faz o mesmo.
 func _add_back_button() -> void:
-	add_child(Styles.back_button(_go_back))
+	var back := Styles.back_button(_go_back)
+	back.position.y = 57.0   ## na linha do título
+	add_child(back)
 
 func _go_back() -> void:
 	get_tree().change_scene_to_file("res://title_screen.tscn")
