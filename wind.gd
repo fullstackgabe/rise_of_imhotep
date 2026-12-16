@@ -26,8 +26,7 @@ void fragment() {
 var _dust: Sprite2D
 var _dust_mat: ShaderMaterial
 var _grains: CPUParticles2D
-const Props := preload("res://props.gd")
-var _clock := 0.0   ## relógio da poeira e dos coqueiros: para junto com a pausa
+var _clock := 0.0   ## relógio da poeira: para junto com a pausa
 var _t := randf() * 100.0
 
 func _ready() -> void:
@@ -65,7 +64,6 @@ func _process(delta: float) -> void:
 	_dust_mat.set_shader_parameter("gust", gust)
 	_clock += delta
 	_dust_mat.set_shader_parameter("clock", _clock)
-	Props.sway_palms(get_tree().get_nodes_in_group("palm"), delta, gust, _clock)
 	_dust_mat.set_shader_parameter("center", global_position)
 	_grains.modulate.a = 0.3 + 0.7 * gust
 	_grains.speed_scale  = 0.75 + 0.5 * gust

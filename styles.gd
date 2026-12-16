@@ -23,12 +23,6 @@ static func bordered(bg: Color, border: Color, radius := 8, border_px := 3) -> S
 	s.border_width_right  = border_px
 	return s
 
-# Aplica estilo dourado de hover em um Button já existente.
-static func gold_button(btn: Button, normal: Color, hover: Color) -> void:
-	btn.add_theme_stylebox_override("normal", flat(normal, 6))
-	btn.add_theme_stylebox_override("hover",  flat(hover,  6))
-	btn.add_theme_color_override("font_color", Color(0.05, 0.03, 0.01))
-
 # Setinha de voltar, sem moldura (usuário 16/12), com a ponta em x = 90, a margem dos textos das
 # configurações. A área de toque (64×64) é maior que o desenho. Sem foco: setas e Enter continuam na tela.
 static func back_button(on_pressed: Callable) -> Button:

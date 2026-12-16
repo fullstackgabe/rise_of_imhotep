@@ -94,24 +94,6 @@ vertical_alignment = 1
 theme_override_font_sizes/font_size = 16
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 
-[node name="Toast" type="PanelContainer" parent="Control"]
-visible = false
-anchor_left = 0.5
-anchor_right = 0.5
-anchor_top = 0.25
-anchor_bottom = 0.25
-offset_left = -110.0
-offset_top = 0.0
-offset_right = 110.0
-offset_bottom = 48.0
-
-[node name="ToastLabel" type="Label" parent="Control/Toast"]
-text = "Nível 2!"
-horizontal_alignment = 1
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 26
-theme_override_colors/font_color = Color(1, 1, 1, 1)
-
 [node name="GameOver" type="ColorRect" parent="Control"]
 visible = false
 anchor_right = 1.0

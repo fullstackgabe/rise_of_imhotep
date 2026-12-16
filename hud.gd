@@ -16,8 +16,6 @@ var _boss_bar: ProgressBar
 @onready var level_label: Label          = $Control/NivelLabel
 @onready var wave_label:  Label          = $Control/WaveLabel
 @onready var game_over:   ColorRect      = $Control/GameOver
-@onready var toast:       PanelContainer = $Control/Toast
-@onready var toast_label: Label          = $Control/Toast/ToastLabel
 
 func _ready() -> void:
 	add_to_group("hud")
@@ -152,23 +150,11 @@ func set_wave(n: int) -> void:
 	_wave = n
 	wave_label.text = "Horda %d" % n
 
-# --- Toast (mensagem temporária) ---
-
-func show_toast(msg: String) -> void:
-	toast_label.text = msg
-	toast.modulate.a = 1.0
-	toast.visible    = true
-	await get_tree().create_timer(1.5).timeout
-	var tween := create_tween()
-	tween.tween_property(toast, "modulate:a", 0.0, 0.8)
-	await tween.finished
-	toast.visible = false
-
 # --- Fim de jogo (derrota e vitória) ---
 
 func _game_over() -> void:
 	## conta a horda em que morreu, igual ao "Horda N" do topo (usuário 15/12)
-	_show_end("A MALDIÇÃO CONTINUA", Color.WHITE,
+	_show_end("A MALDIÇÃO CONTINUA",
 		"Ela te alcançou na horda %d" % _wave if _wave < Balance.WAVES else "Ela te alcançou diante do Anúbis")
 
 ## Limpou a última horda com o Anúbis morto (usuário 15/12).
@@ -179,14 +165,15 @@ func victory() -> void:
 	var modal = get_tree().get_first_node_in_group("upgrade_modal")
 	if modal:
 		modal.visible = false
-	_show_end("MALDIÇÃO QUEBRADA", Color(0.9, 0.75, 0.3), "O deserto está em paz. Graças a você.")
+	_show_end("A MALDIÇÃO FOI QUEBRADA", "O deserto está em paz. Graças a você.")
 
-func _show_end(title: String, color: Color, text: String) -> void:
+## Vitória e derrota iguais: título branco, frase dourada (usuário 16/12).
+func _show_end(title: String, text: String) -> void:
 	game_over.visible = true
 	var head: Label = $Control/GameOver/FimLabel
 	head.text = title
 	head.add_theme_font_size_override("font_size", 56)
-	head.add_theme_color_override("font_color", color)
+	head.add_theme_color_override("font_color", Color.WHITE)
 	head.offset_left = -600.0
 	head.offset_right = 600.0
 	var msg := Label.new()

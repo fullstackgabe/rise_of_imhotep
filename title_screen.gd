@@ -24,7 +24,7 @@ func _ready() -> void:
 	## a interpolação da física (ligada para a partida) atrasava o fundo em relação ao recorte: piscava e pulava (usuário 16/12)
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
-	Sfx.play_music("music_menu")   ## música calma de menu; a partida troca para "music"
+	Sfx.play_music("music_menu")   ## música calma de menu; a partida não tem música
 	Styles.fit_menu(self)
 	_add_background()
 	get_viewport().size_changed.connect(_fit_background)

@@ -1,8 +1,8 @@
-"""Granada meio enterrada: props/grenade.png tombada e cortada na linha da areia (grenade_buried.png) + montinho
+"""Granada meio enterrada: grenade.png (guardada em .backup_sem_uso_2026-12-16, fora do git) tombada e cortada na linha da areia (grenade_buried.png) + montinho
 e sombra (grenade_sand.png), separados para o brilho pegar só no metal. Uso: python3 tools/grenade_sand.py"""
 import math, os, subprocess
 P = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props", "")
-raw = subprocess.run(["ffmpeg","-v","error","-i",P+"grenade.png","-f","rawvideo","-pix_fmt","rgba","-"],capture_output=True).stdout
+raw = subprocess.run(["ffmpeg","-v","error","-i",P+"../.backup_sem_uso_2026-12-16/grenade.png","-f","rawvideo","-pix_fmt","rgba","-"],capture_output=True).stdout
 N = 44; a = math.radians(32); LINE = 30
 hx = lambda s: bytes(int(s[i:i+2],16) for i in (0,2,4))+b"\xff"
 g = bytearray(N*N*4); s = bytearray(N*N*4)

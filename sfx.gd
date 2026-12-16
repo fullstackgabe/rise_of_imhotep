@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 		if _sample_t <= 0.0:
 			stop_wind()
 
-func play_music(name := "music") -> void:
+func play_music(name := "music_menu") -> void:
 	update_music_volume()
 	if _music.playing and _music.stream == _stream(name):
 		return
