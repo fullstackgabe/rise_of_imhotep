@@ -10,20 +10,6 @@ var _selected_index := -1  # personagem destacado; -1 = nenhum (nada vem pré-se
 var _starting       := false
 var _pictures       := []  # imagem de cada cartão (escurece no que não está escolhido)
 var _panel_styles   := []  # StyleBoxFlat de cada painel, para atualizar a borda
-var _hint: Label
-## Dica conforme o jeito de jogar: toque no celular; setas/WASD/controle no PC.
-func _touch_only() -> bool:
-	return DisplayServer.is_touchscreen_available() and not Gamepad.is_present()
-
-func _hint_pick() -> String:
-	if _touch_only():
-		return "Toque em um personagem para escolher"
-	return "Escolha com o analógico e aperte confirmar" if Gamepad.is_present() else "Escolha com A / D e aperte Enter"
-
-func _hint_ok() -> String:
-	if _touch_only():
-		return "Toque em Iniciar para entrar na tumba"
-	return "Aperte confirmar para entrar na tumba" if Gamepad.is_present() else "Aperte Enter para entrar na tumba"
 
 func _ready() -> void:
 	Sfx.play_music("music_menu")   ## continua do título sem reiniciar
@@ -67,11 +53,10 @@ func _add_character_panels() -> void:
 
 func _add_hint_label() -> void:
 	var lbl := Label.new()
-	lbl.text                 = _hint_pick()
+	lbl.text                 = "Escolha seu personagem"   ## sem instrução de tecla (usuário 16/12)
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.size                 = Vector2(1280, 36)
 	lbl.position             = Vector2(0, 94)
-	_hint = lbl
 	lbl.add_theme_font_size_override("font_size", 18)
 	lbl.add_theme_color_override("font_color", Color(0.65, 0.55, 0.38))
 	add_child(lbl)
@@ -117,11 +102,9 @@ func _add_confirm_button() -> void:
 const CONFIRM_POS := Vector2(490, 612)
 
 func _update_confirm() -> void:
-	if _confirm_btn == null or _selected_index < 0:
+	## botão Iniciar só no celular; no PC é clique no cartão, Enter ou controle (usuário 16/12)
+	if _confirm_btn == null or _selected_index < 0 or not DisplayServer.is_touchscreen_available():
 		return
-	if _hint:
-		_hint.text = _hint_ok()
-		_hint.add_theme_color_override("font_color", Color(0.95, 0.85, 0.55))
 	if _confirm_btn.visible:
 		return
 	_confirm_btn.visible = true
@@ -154,9 +137,15 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 
 	# Clique/toque só marca o personagem; quem inicia é o botão Confirmar (usuário 16/12: no celular
 	# o toque já iniciava e a borda nem chegava a mudar)
+	## No computador, passar o mouse já marca (usuário 16/12); no celular só o toque.
+	panel.mouse_entered.connect(func():
+		if not DisplayServer.is_touchscreen_available():
+			_select(idx))
 	panel.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_select(idx))
+			_select(idx)
+			if not DisplayServer.is_touchscreen_available():
+				_start_game())   ## no PC o clique já inicia; no celular o toque só marca e quem inicia é o botão
 
 	# Guarda o style para poder atualizar a borda ao selecionar
 	_panel_styles.append(panel_sty)
