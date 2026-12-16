@@ -71,8 +71,8 @@ func _add_back_button() -> void:
 var _confirm_btn: Button
 var _confirm_tw: Tween
 
-## Botão Iniciar no estilo dos botões da tela inicial. Só aparece depois de escolher alguém
-## (sobe e surge suave), para a tela não começar com um botão morto.
+## Botão Iniciar no estilo dos botões da tela inicial. Sempre à vista; desativado e apagado até
+## escolher alguém (usuário 16/12), aí acende suave.
 func _add_confirm_button() -> void:
 	var btn := Button.new()
 	btn.text = "INICIAR"
@@ -83,36 +83,35 @@ func _add_confirm_button() -> void:
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn.add_theme_font_size_override("font_size", 23)
-	for state in ["normal", "hover", "pressed"]:
+	for state in ["normal", "hover", "pressed", "disabled"]:
 		var sb := StyleBoxTexture.new()
-		sb.texture = load("res://backgrounds/button_%s.png" % state)
+		sb.texture = load("res://backgrounds/button_%s.png" % ("normal" if state == "disabled" else state))
 		if state == "pressed":
 			sb.content_margin_top = 4.0
 		btn.add_theme_stylebox_override(state, sb)
 	for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
 		btn.add_theme_color_override(c, Color("ffe9a8"))
 	btn.add_theme_color_override("font_color", Color("f3cd74"))
+	btn.add_theme_color_override("font_disabled_color", Color("b09a6a"))
 	btn.add_theme_color_override("font_outline_color", Color("1a0d07"))
 	btn.add_theme_constant_override("outline_size", 6)
 	btn.pressed.connect(_start_game)
-	btn.visible = false
+	btn.disabled = true
+	btn.mouse_default_cursor_shape = Control.CURSOR_ARROW
+	btn.modulate = DIM
 	add_child(btn)
 	_confirm_btn = btn
 
 const CONFIRM_POS := Vector2(490, 612)
+const DIM := Color(0.7, 0.7, 0.7, 0.75)
 
 func _update_confirm() -> void:
-	## botão Iniciar em todos os aparelhos, aparece depois de escolher (usuário 16/12)
-	if _confirm_btn == null or _selected_index < 0:
+	if _confirm_btn == null or _selected_index < 0 or not _confirm_btn.disabled:
 		return
-	if _confirm_btn.visible:
-		return
-	_confirm_btn.visible = true
-	_confirm_btn.modulate.a = 0.0
-	_confirm_btn.position = CONFIRM_POS + Vector2(0, 14)
-	_confirm_tw = create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_confirm_tw.tween_property(_confirm_btn, "modulate:a", 1.0, 0.25)
-	_confirm_tw.tween_property(_confirm_btn, "position", CONFIRM_POS, 0.25)
+	_confirm_btn.disabled = false
+	_confirm_btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	_confirm_tw = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_confirm_tw.tween_property(_confirm_btn, "modulate", Color.WHITE, 0.2)
 
 func _go_back() -> void:
 	get_tree().change_scene_to_file("res://title_screen.tscn")
