@@ -6,7 +6,8 @@ const CHARS := [
 	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "bg_x": 196.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
-var _selected_index := 0  # índice do personagem atualmente destacado
+var _selected_index := -1  # personagem destacado; -1 = nenhum (nada vem pré-selecionado, usuário 16/12)
+var _starting       := false
 var _pictures       := []  # imagem de cada cartão (escurece no que não está escolhido)
 var _panel_styles   := []  # guarda o StyleBoxFlat de cada painel para atualizar a borda
 
@@ -91,6 +92,7 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 	# Inicia partida ao clicar no painel
 	panel.gui_input.connect(func(event: InputEvent):
 		if event is InputEventMouseButton and event.pressed:
+			_select(idx)   ## no toque não há "passar o mouse": escolhe o tocado
 			_start_game())
 
 	# Guarda o style para poder atualizar a borda ao selecionar
@@ -153,12 +155,12 @@ func _add_label(panel: Control, text: String, y: float, font_size: int, color: C
 ## Por quadro, não por evento: o analógico manda vários eventos e a seleção ficaria piscando.
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("ui_left"):
-		_select((_selected_index - 1 + CHARS.size()) % CHARS.size())
+		_select(CHARS.size() - 1 if _selected_index < 0 else (_selected_index - 1 + CHARS.size()) % CHARS.size())
 	elif Input.is_action_just_pressed("ui_right"):
 		_select((_selected_index + 1) % CHARS.size())
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_accept"):
+	if event.is_action_pressed("ui_accept") and _selected_index >= 0:
 		_start_game()
 	elif event.is_action_pressed("ui_cancel"):
 		_go_back()
@@ -188,7 +190,34 @@ func _update_selection() -> void:
 			sty.border_width_right  = 3
 
 func _start_game() -> void:
+	if _starting or _selected_index < 0:
+		return
+	_starting = true
 	## (clique removido junto com o da seleção, 14/12)
 	PlayerStats.reset()
 	PlayerStats.selected_character = CHARS[_selected_index]["id"]
+	## Montar o mundo trava alguns instantes: mostra "Carregando…" antes (usuário 16/12)
+	_show_loading()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	get_tree().change_scene_to_file("res://main.tscn")
+
+func _show_loading() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 50
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color(0.05, 0.03, 0.01, 0.92)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(bg)
+	var lbl := Label.new()
+	lbl.text = "Carregando..."
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	lbl.add_theme_font_size_override("font_size", 42)
+	lbl.add_theme_color_override("font_color", Color(0.9, 0.75, 0.3))
+	lbl.add_theme_color_override("font_outline_color", Color("1a0d07"))
+	lbl.add_theme_constant_override("outline_size", 6)
+	bg.add_child(lbl)
