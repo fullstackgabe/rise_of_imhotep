@@ -38,6 +38,25 @@ func _ready() -> void:
 		muted = bool(cfg.get_value("audio", "muted", false))
 	AudioServer.set_bus_mute(0, muted)
 	_build_mute_button()
+	if OS.has_feature("web"):
+		## iPhone: sem isso a chave de silencioso corta o som do jogo
+		JavaScriptBridge.eval("if (navigator.audioSession) navigator.audioSession.type = 'playback';")
+
+## Navegador só libera o áudio após o primeiro toque/tecla; a música disparada antes disso fica
+## muda (no iPhone só voltava mutando e desmutando, usuário 16/12). No primeiro gesto, toca de novo.
+var _audio_unlocked := false
+
+func _unlock_audio() -> void:
+	_audio_unlocked = true
+	if not OS.has_feature("web"):
+		return
+	if _music.playing:
+		var pos := _music.get_playback_position()
+		_music.stop()
+		_music.play(pos)
+	if _wind and _wind.playing:
+		_wind.stop()
+		_wind.play()
 
 # --- Botão de som (alto-falante), meio da lateral direita; na partida sobe para ficar em cima do de pausa (usuário 16/12; no canto de baixo fica o tela cheia do itch.io) ---
 
@@ -75,6 +94,8 @@ func place_button(above: bool) -> void:
 
 ## M alterna o som, também na partida. O cursor fica escondido na partida: mexer o mouse mostra, para alcançar o botão.
 func _input(event: InputEvent) -> void:
+	if not _audio_unlocked and event.is_pressed() and (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton):
+		_unlock_audio()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		toggle_mute()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:

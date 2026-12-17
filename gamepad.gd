@@ -12,6 +12,11 @@ func _ready() -> void:
 	_set_button("ui_accept", CONFIRM)
 	_set_button("ui_accept", JOY_BUTTON_START)
 	_set_button("ui_cancel", CANCEL)
+	## WASD também navega nos menus (escolher personagem, botões), além das setas (usuário 16/12)
+	for pair in [["ui_up", KEY_W], ["ui_down", KEY_S], ["ui_left", KEY_A], ["ui_right", KEY_D]]:
+		var k := InputEventKey.new()
+		k.physical_keycode = pair[1]
+		InputMap.action_add_event(pair[0], k)
 	Input.joy_connection_changed.connect(_on_connection)
 
 func _set_button(action: String, button: JoyButton) -> void:
