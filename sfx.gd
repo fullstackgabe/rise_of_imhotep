@@ -42,18 +42,18 @@ func _ready() -> void:
 		## iPhone: sem isso a chave de silencioso corta o som do jogo
 		JavaScriptBridge.eval("if (navigator.audioSession) navigator.audioSession.type = 'playback';")
 
-## Navegador só libera o áudio após o primeiro toque/tecla; a música disparada antes disso fica
-## muda (no iPhone só voltava mutando e desmutando, usuário 16/12). No primeiro gesto, toca de novo.
-var _audio_unlocked := false
+## Navegador só libera o áudio após um toque/tecla (no iPhone, quando o dedo SAI da tela); a música
+## disparada antes disso fica muda (só voltava mutando e desmutando, usuário 16/12). O script do
+## `head_include` (export_presets.cfg) libera o áudio no gesto; aqui a música recomeça quando ele está mesmo ligado.
+var _audio_unlocked := not OS.has_feature("web")
 
-func _unlock_audio() -> void:
-	_audio_unlocked = true
-	if not OS.has_feature("web"):
+func _check_audio_unlock() -> void:
+	if not JavaScriptBridge.eval("!window.gameAudioReady || window.gameAudioReady()"):
 		return
+	_audio_unlocked = true
 	if _music.playing:
-		var pos := _music.get_playback_position()
 		_music.stop()
-		_music.play(pos)
+		_music.play()
 	if _wind and _wind.playing:
 		_wind.stop()
 		_wind.play()
@@ -94,8 +94,6 @@ func place_button(above: bool) -> void:
 
 ## M alterna o som, também na partida. O cursor fica escondido na partida: mexer o mouse mostra, para alcançar o botão.
 func _input(event: InputEvent) -> void:
-	if not _audio_unlocked and event.is_pressed() and (event is InputEventScreenTouch or event is InputEventMouseButton or event is InputEventKey or event is InputEventJoypadButton):
-		_unlock_audio()
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
 		toggle_mute()
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_HIDDEN:
@@ -165,6 +163,8 @@ func sample(key: String) -> void:
 		play(VOLUME_KEY.find_key(key), 0.0, 0.0)
 
 func _process(delta: float) -> void:
+	if not _audio_unlocked:
+		_check_audio_unlock()
 	if _sample_t > 0.0:
 		_sample_t -= delta
 		if _sample_t <= 0.0:
