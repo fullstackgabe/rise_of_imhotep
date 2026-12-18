@@ -2,7 +2,7 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "oasis": true, "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "oasis": true, "hero_dx": -62.0, "color": Color(0.3, 0.55, 1.0) },
 	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "bg_x": 196.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
@@ -161,15 +161,16 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	_pictures.append(pic)
 	var oasis: bool = data.get("oasis", false)
 	## Jack num oásis com coqueiros, Nadia nas pirâmides: os dois cartões não ficam repetidos (usuário 16/12)
-	for layer in (["sky", "dunes_far", "dunes_near"] if oasis else ["sky", "pyramids", "dunes_far", "dunes_near"]):
-		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), BG_K)
-		bg.region_enabled = true
-		bg.region_rect = Rect2(Vector2(data["bg_x"], BG_TOP), PIC.size / BG_K)
 	if oasis:
-		_add_oasis(pic)
+		_add_oasis_ground(pic)
+	else:
+		for layer in ["sky", "pyramids", "dunes_far", "dunes_near"]:
+			var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), BG_K)
+			bg.region_enabled = true
+			bg.region_rect = Rect2(Vector2(data["bg_x"], BG_TOP), PIC.size / BG_K)
 	var tex: Texture2D = load("res://characters/%s/south.png" % data["id"])
 	var used := tex.get_image().get_used_rect()
-	var middle := PIC.size.x / 2.0
+	var middle := PIC.size.x / 2.0 + float(data.get("hero_dx", 0.0))
 	var shadow := Polygon2D.new()
 	shadow.color = Color8(101, 50, 17, 102)   ## mesmo tom das sombras da partida
 	shadow.polygon = PackedVector2Array([Vector2(-60, -6), Vector2(-36, -12), Vector2(84, -12), Vector2(102, -6),
@@ -179,22 +180,39 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	pic.add_child(shadow)
 	var hero := _sprite(pic, tex, HERO_K)
 	hero.position = Vector2(middle - used.get_center().x * HERO_K, FEET_Y - used.end.y * HERO_K).round()
+	if oasis:
+		_add_palms(pic)
 
-## Lago do mapa atrás do personagem e coqueiros dos dois lados (mesmas artes da partida).
-func _add_oasis(pic: Control) -> void:
-	var lake := _sprite(pic, load("res://props/oasis.png"), OASIS_K)
-	lake.position = Vector2((PIC.size.x - 160.0 * OASIS_K) / 2.0 + OASIS_DX, OASIS_Y)
+## Lago e coqueiro na proporção da partida (jogador ×2, cenário ×2,5 → aqui ×5), cortados pela moldura (usuário 17/12).
+## Céu com o sol e dunas ao longe (artes do título), chão com a areia da partida e o lago por cima.
+func _add_oasis_ground(pic: Control) -> void:
+	for layer in ["sky", "dunes_far"]:
+		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), SKY_K)
+		bg.region_enabled = true
+		bg.region_rect = Rect2(SKY_FROM, PIC.size / SKY_K)
+	var sand := _sprite(pic, load("res://tiles/sand.png"), SAND_K)
+	sand.region_enabled = true
+	sand.region_rect = Rect2(SAND_FROM, Vector2(PIC.size.x, PIC.size.y - GROUND_Y) / SAND_K)
+	sand.position.y = GROUND_Y
+	var lake := _sprite(pic, load("res://props/oasis.png"), PROP_K)
+	lake.position = LAKE_POS
+
+## Coqueiro na frente, de pé fora do quadro: só tronco e copa aparecem.
+func _add_palms(pic: Control) -> void:
 	for p in PALMS:
-		var palm := _sprite(pic, load("res://props/palm.png"), p[1])
+		var palm := _sprite(pic, load("res://props/palm.png"), PROP_K)
 		palm.position = p[0]
-		palm.flip_h = p[2]
+		palm.flip_h = p[1]
 
-const OASIS_K  := 2.0
-const OASIS_DX := 110.0
-const OASIS_Y  := 180.0
-const PALMS := [   ## [posição, escala, espelhado]
-	[Vector2(-58, -40), 3.0, false],
-	[Vector2(214, 36), 2.0, true],
+const PROP_K   := 5.0
+const SKY_K    := 3.0                ## sol menor que o do título
+const SKY_FROM := Vector2(208, 70)   ## sol no alto à direita
+const SAND_K   := 6.0                ## areia da partida ×3 com o jogador ×2
+const SAND_FROM := Vector2(40, 300)
+const GROUND_Y := 145.0
+const LAKE_POS := Vector2(40, 27)
+const PALMS := [   ## [posição, espelhado]
+	[Vector2(-150, -96), false],
 ]
 
 func _sprite(parent: Node, tex: Texture2D, k: float) -> Sprite2D:
