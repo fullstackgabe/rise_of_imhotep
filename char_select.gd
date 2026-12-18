@@ -2,8 +2,8 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "bg_x": 20.0, "oasis": true, "hero_dx": -62.0, "color": Color(0.3, 0.55, 1.0) },
-	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "bg_x": 196.0, "color": Color(1.0, 0.25, 0.25) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "sand_from": Vector2(40, 300), "oasis": true, "hero_dx": -62.0, "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "sand_from": Vector2(40, 300), "hero_dx": 0.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
 var _selected_index := -1  # personagem destacado; -1 = nenhum (nada vem pré-selecionado, usuário 16/12)
@@ -146,9 +146,7 @@ func _create_panel(idx: int, pos: Vector2) -> void:
 ## Personagem em pixels nítidos sobre o deserto da tela inicial (usuário 16/12: antes pequeno e borrado, no preto).
 const CARD      := Vector2(320, 440)
 const PIC       := Rect2(6, 6, 308, 304)   ## imagem dentro do cartão
-const BG_K      := 4.0                     ## escala do deserto (mesmo pixel do personagem)
 const HERO_K    := 4.0
-const BG_TOP    := 74.0                    ## primeira linha do fundo que aparece
 const FEET_Y    := 256.0                   ## pé do personagem, na imagem
 
 func _add_picture(panel: Control, data: Dictionary) -> void:
@@ -161,13 +159,11 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	_pictures.append(pic)
 	var oasis: bool = data.get("oasis", false)
 	## Jack num oásis com coqueiros, Nadia nas pirâmides: os dois cartões não ficam repetidos (usuário 16/12)
+	_add_ground(pic, data["sand_from"])
 	if oasis:
-		_add_oasis_ground(pic)
+		_add_sprite_at(pic, "res://props/oasis.png", PROP_K, LAKE_POS)
 	else:
-		for layer in ["sky", "pyramids", "dunes_far", "dunes_near"]:
-			var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), BG_K)
-			bg.region_enabled = true
-			bg.region_rect = Rect2(Vector2(data["bg_x"], BG_TOP), PIC.size / BG_K)
+		_add_sprite_at(pic, "res://props/pyramid.png", PYR_K, PYR_POS)
 	var tex: Texture2D = load("res://characters/%s/south.png" % data["id"])
 	var used := tex.get_image().get_used_rect()
 	var middle := PIC.size.x / 2.0 + float(data.get("hero_dx", 0.0))
@@ -183,19 +179,23 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	if oasis:
 		_add_palms(pic)
 
-## Lago e coqueiro na proporção da partida (jogador ×2, cenário ×2,5 → aqui ×5), cortados pela moldura (usuário 17/12).
-## Céu com o sol e dunas ao longe (artes do título), chão com a areia da partida e o lago por cima.
-func _add_oasis_ground(pic: Control) -> void:
+## Os dois cartões no mesmo estilo (usuário 17/12): céu com o sol e dunas ao longe (artes do título),
+## chão com a areia da partida e o cenário na proporção da partida (jogador ×2 → aqui ×4), cortado pela moldura.
+## Jack: lago e coqueiro (×2,5 na partida → ×5). Nadia: pirâmide (×3 → ×6).
+func _add_ground(pic: Control, sand_from: Vector2) -> void:
 	for layer in ["sky", "dunes_far"]:
 		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), SKY_K)
 		bg.region_enabled = true
 		bg.region_rect = Rect2(SKY_FROM, PIC.size / SKY_K)
 	var sand := _sprite(pic, load("res://tiles/sand.png"), SAND_K)
 	sand.region_enabled = true
-	sand.region_rect = Rect2(SAND_FROM, Vector2(PIC.size.x, PIC.size.y - GROUND_Y) / SAND_K)
+	sand.region_rect = Rect2(sand_from, Vector2(PIC.size.x, PIC.size.y - GROUND_Y) / SAND_K)
 	sand.position.y = GROUND_Y
-	var lake := _sprite(pic, load("res://props/oasis.png"), PROP_K)
-	lake.position = LAKE_POS
+
+func _add_sprite_at(pic: Control, path: String, k: float, pos: Vector2) -> Sprite2D:
+	var s := _sprite(pic, load(path), k)
+	s.position = pos
+	return s
 
 ## Coqueiro na frente, de pé fora do quadro: só tronco e copa aparecem.
 func _add_palms(pic: Control) -> void:
@@ -208,9 +208,10 @@ const PROP_K   := 5.0
 const SKY_K    := 3.0                ## sol menor que o do título
 const SKY_FROM := Vector2(208, 70)   ## sol no alto à direita
 const SAND_K   := 6.0                ## areia da partida ×3 com o jogador ×2
-const SAND_FROM := Vector2(40, 300)
 const GROUND_Y := 145.0
 const LAKE_POS := Vector2(40, 27)
+const PYR_K    := 2.6
+const PYR_POS  := Vector2(-50, -40)
 const PALMS := [   ## [posição, espelhado]
 	[Vector2(-150, -96), false],
 ]
