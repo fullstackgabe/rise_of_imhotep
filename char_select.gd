@@ -189,7 +189,7 @@ const GROUND_Y := 145.0
 const LAKE_POS := Vector2(75, 27)
 const PYR_FROM := Rect2(391, 72, 89, 57)   ## recorte em title_pyramids.png
 const PYR_POS  := Vector2(-88, 5)
-const GRENADE_K   := 1.15
+const GRENADE_K   := 1.35
 const GRENADE_POS := Vector2(224, 180)
 const PALMS := [   ## [posição, espelhado]
 	[Vector2(-160, -111), false],

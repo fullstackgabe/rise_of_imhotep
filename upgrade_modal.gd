@@ -10,7 +10,7 @@ const FIRE_COLOR  := Color(0.72, 0.30, 1.00, 1)
 const VALUE_COLOR := Color(1.0, 0.95, 0.82)
 const REGEN_COLOR := Color(0.15, 0.85, 0.70, 1)
 
-const CARDS := ["SpeedCard", "ForceCard", "ResCard", "FireCard", "RegenCard"]   ## mesma ordem de `_confirm`
+const CARDS := ["SpeedCard", "ForceCard", "FireCard", "ResCard", "RegenCard"]   ## mesma ordem de `_confirm`
 
 # --- Estilo das cartas ---
 
@@ -36,7 +36,6 @@ func _apply_card_theme(idx: int, accent: Color) -> void:
 	var card := _cards[idx]
 	var normal := _make_card_style(accent)
 	var picked := normal.duplicate() as StyleBoxFlat
-	picked.border_color = accent.lightened(0.25)   ## mesma cor da carta, mais viva
 	picked.set_border_width_all(4)
 	picked.bg_color = accent.darkened(0.5)
 	_styles.append([normal, picked])
@@ -99,7 +98,7 @@ func _input(event: InputEvent) -> void:
 func _confirm() -> void:
 	if not visible or _selected < 0:
 		return
-	[_take_speed, _take_force, _take_res, _take_fire_rate, _take_regen][_selected].call()
+	[_take_speed, _take_force, _take_fire_rate, _take_res, _take_regen][_selected].call()
 
 # --- Ciclo de vida ---
 
@@ -130,7 +129,7 @@ func _ready() -> void:
 		c.custom_minimum_size.x = 200.0
 
 	# Temas de cor por carta
-	var colors := [SPEED_COLOR, FORCE_COLOR, RES_COLOR, FIRE_COLOR, REGEN_COLOR]
+	var colors := [SPEED_COLOR, FORCE_COLOR, FIRE_COLOR, RES_COLOR, REGEN_COLOR]
 	for i in CARDS.size():
 		_cards.append(cards.get_node(CARDS[i]))
 		_apply_card_theme(i, colors[i])
