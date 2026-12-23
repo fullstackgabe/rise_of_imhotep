@@ -43,7 +43,6 @@ func _ready() -> void:
 	add_to_group("boss")
 	side_dist = 85.0
 	_add_smoke()
-	_add_glitter()
 	_flash_mat = ShaderMaterial.new()
 	_flash_mat.shader = Shader.new()
 	_flash_mat.shader.code = FLASH
@@ -82,35 +81,6 @@ func _add_smoke() -> void:
 	add_child(p)
 	move_child(p, 0)
 	_smoke = p
-
-## Faíscas de brilho na armadura dourada (só na forma normal).
-var _glitter: CPUParticles2D
-
-func _add_glitter() -> void:
-	var img := Image.create(7, 7, false, Image.FORMAT_RGBA8)
-	for k in 7:   ## estrela de 4 pontas
-		var a := 1.0 - absf(k - 3) / 4.0
-		img.set_pixel(k, 3, Color(1, 0.97, 0.8, a))
-		img.set_pixel(3, k, Color(1, 0.97, 0.8, a))
-	var p := CPUParticles2D.new()
-	p.texture = ImageTexture.create_from_image(img)
-	p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	p.amount = 4
-	p.lifetime = 0.55
-	p.randomness = 1.0
-	p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
-	p.emission_rect_extents = Vector2(11, 17)
-	p.position = Vector2(0, -6)
-	p.gravity = Vector2.ZERO
-	p.scale_amount_min = 0.6
-	p.scale_amount_max = 1.2
-	var grow := Curve.new()
-	grow.add_point(Vector2(0, 0))
-	grow.add_point(Vector2(0.4, 1))
-	grow.add_point(Vector2(1, 0))
-	p.scale_amount_curve = grow
-	add_child(p)
-	_glitter = p
 
 func _setup_animations() -> void:
 	var sf := SpriteFrames.new()
@@ -238,13 +208,6 @@ uniform float white = 0.0;
 uniform float red = 0.0;
 uniform float rage = 0.0;   // fúria: mesma arte em vermelho puro, pela claridade (o ouro não vira laranja)
 void fragment() {
-	// reflexo que corre na diagonal, só nos pixels de ouro da armadura
-	if (rage < 0.5 && COLOR.r > 0.3 && COLOR.r > COLOR.b + 0.2 && COLOR.g > COLOR.r * 0.58) {
-		vec2 px = floor(UV / TEXTURE_PIXEL_SIZE);
-		float d = px.x + px.y * 0.7 - mod(TIME * 62.0, 210.0);
-		float shine = step(abs(d), 2.5) + 0.55 * step(abs(d + 7.0), 1.0);
-		COLOR.rgb = mix(COLOR.rgb, vec3(1.0, 0.98, 0.86), min(shine, 1.0) * 0.8);
-	}
 	float l = dot(COLOR.rgb, vec3(0.3, 0.59, 0.11));
 	COLOR.rgb = mix(COLOR.rgb, vec3(0.14 + l * 1.25, l * 0.10, l * 0.12), rage);
 	COLOR.rgb = mix(COLOR.rgb, vec3(0.45 + 0.55 * l, 0.05 * l, 0.06 * l), red);
@@ -264,7 +227,6 @@ func take_damage(amount: int = 1) -> void:
 
 func _start_rage() -> void:
 	_raging = true
-	_glitter.emitting = false
 	_flash_mat.set_shader_parameter("rage", 1.0)
 	speed_multiplier = Balance.f("rage_speed") / BASE_SPEED
 	_state_t = minf(_state_t, _charge_every())
@@ -287,7 +249,6 @@ func _die() -> void:
 	set_physics_process(false)
 	_flash_mat.set_shader_parameter("white", 0.0)
 	_flash_mat.set_shader_parameter("red", 0.0)
-	_glitter.emitting = false
 	$CollisionShape2D.set_deferred("disabled", true)
 	$HitArea/AreaShape.set_deferred("disabled", true)
 	_hud_call("hide_boss", [])
