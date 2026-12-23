@@ -1,6 +1,8 @@
 """Redesenha o oásis sobre o contorno de props/oasis_mask.png (o desenho antigo, que também dá a colisão).
-Uso: python3 tools/oasis.py  ->  props/oasis.png"""
-import math, random, subprocess, os
+Uso: python3 tools/oasis.py  ->  props/oasis.png
+     python3 tools/oasis.py card  ->  props/oasis_card.png (o mesmo lago com matinhos pequenos, para o cartão do Jack)"""
+import math, random, subprocess, os, sys
+CARD = "card" in sys.argv
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "props")
 W, H = 160, 112
 raw = subprocess.run(["ffmpeg","-v","error","-i",ROOT+"/oasis_mask.png","-f","rawvideo","-pix_fmt","rgba","-"],capture_output=True).stdout
@@ -106,9 +108,17 @@ def stone(cx, cy, r):
             if q <= 1: img[cx+x,cy+y] = hx("5c4a38" if y == r or x == r+1 else "cdb48b" if y < 0 and x < 1 else "a08763")
     for x in range(-r,r+4): img[cx+x,cy+r+1] = hx("b88450")
 items = [(26,34,4,7,0),(33,30,3,5,0),(19,60,3,5,0),(127,36,4,7,0),(113,82,4,7,0),(121,76,3,5,0),(40,88,3,5,0)]
+if CARD:
+    items = []
+    small = {(20,32): ["..g.l..", ".gm.m.l", "dmgmgmd", ".ddddd."], (29,28): [".l.g.", "gmgml", ".ddd."]}
+    for (cx,cy), rows in small.items():
+        for x in range(len(rows[0])): img[cx+x,cy+len(rows)] = hx("b88450")
+        for j, row in enumerate(rows):
+            for i, c in enumerate(row):
+                if c != ".": img[cx+i,cy+j] = hx({"d": G[0], "m": G[2], "g": G[3], "l": G[4]}[c])
 for it in sorted(items, key=lambda t: t[1]): tuft(*it[:4], reed=bool(it[4]))
 for s in ((136,27,2),(98,93,2),(92,15,1)): stone(*s)
 buf = bytearray(W*H*4)
 for (x,y),c in img.items():
     if 0<=x<W and 0<=y<H: buf[(y*W+x)*4:(y*W+x)*4+4] = bytes(c)+b"\xff"
-subprocess.run(["ffmpeg","-v","error","-y","-f","rawvideo","-pix_fmt","rgba","-s",f"{W}x{H}","-i","-",ROOT+"/oasis.png"],input=bytes(buf),check=True)
+subprocess.run(["ffmpeg","-v","error","-y","-f","rawvideo","-pix_fmt","rgba","-s",f"{W}x{H}","-i","-",ROOT+("/oasis_card.png" if CARD else "/oasis.png")],input=bytes(buf),check=True)

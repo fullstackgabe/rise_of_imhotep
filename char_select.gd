@@ -2,7 +2,7 @@ extends Node2D
 
 # Lista de personagens disponíveis para seleção.
 const CHARS := [
-	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "sand_from": Vector2(40, 300), "oasis": true, "hero_dx": -62.0, "color": Color(0.3, 0.55, 1.0) },
+	{ "id": "rick",   "name": "Jack Harlow",  "desc": "Veio pelo ouro.\nFicou pela briga.", "sand_from": Vector2(40, 300), "oasis": true, "hero_dx": -30.0, "color": Color(0.3, 0.55, 1.0) },
 	{ "id": "evelyn", "name": "Nadia Farouk",  "desc": "Leu o aviso na tumba.\nEntrou mesmo assim.", "sand_from": Vector2(40, 300), "hero_dx": 0.0, "color": Color(1.0, 0.25, 0.25) },
 ]
 
@@ -161,9 +161,11 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 	## Jack num oásis com coqueiros, Nadia nas pirâmides: os dois cartões não ficam repetidos (usuário 16/12)
 	_add_ground(pic, data["sand_from"])
 	if oasis:
-		_add_sprite_at(pic, "res://props/oasis.png", PROP_K, LAKE_POS)
+		_add_sprite_at(pic, "res://props/oasis_card.png", PROP_K, LAKE_POS)
 	else:
-		_add_sprite_at(pic, "res://props/pyramid.png", PYR_K, PYR_POS)
+		_add_pyramid(pic)
+		for part in ["buried", "sand"]:   ## granada meio enterrada, como na partida
+			_add_sprite_at(pic, "res://props/grenade_%s.png" % part, GRENADE_K, GRENADE_POS)
 	var tex: Texture2D = load("res://characters/%s/south.png" % data["id"])
 	var used := tex.get_image().get_used_rect()
 	var middle := PIC.size.x / 2.0 + float(data.get("hero_dx", 0.0))
@@ -181,7 +183,7 @@ func _add_picture(panel: Control, data: Dictionary) -> void:
 
 ## Os dois cartões no mesmo estilo (usuário 17/12): céu com o sol e dunas ao longe (artes do título),
 ## chão com a areia da partida e o cenário na proporção da partida (jogador ×2 → aqui ×4), cortado pela moldura.
-## Jack: lago e coqueiro (×2,5 na partida → ×5). Nadia: pirâmide (×3 → ×6).
+## Jack: lago e coqueiro (×2,5 na partida → ×5). Nadia: pirâmide do título ao fundo e granada na areia (usuário 22/12).
 func _add_ground(pic: Control, sand_from: Vector2) -> void:
 	for layer in ["sky", "dunes_far"]:
 		var bg := _sprite(pic, load("res://backgrounds/title_%s.png" % layer), SKY_K)
@@ -197,6 +199,12 @@ func _add_sprite_at(pic: Control, path: String, k: float, pos: Vector2) -> Sprit
 	s.position = pos
 	return s
 
+## Uma das pirâmides do título, no mesmo pixel do céu, com a base um pouco abaixo do horizonte.
+func _add_pyramid(pic: Control) -> void:
+	var pyr := _add_sprite_at(pic, "res://backgrounds/title_pyramids.png", SKY_K, PYR_POS)
+	pyr.region_enabled = true
+	pyr.region_rect = PYR_FROM
+
 ## Coqueiro na frente, de pé fora do quadro: só tronco e copa aparecem.
 func _add_palms(pic: Control) -> void:
 	for p in PALMS:
@@ -209,11 +217,13 @@ const SKY_K    := 3.0                ## sol menor que o do título
 const SKY_FROM := Vector2(208, 70)   ## sol no alto à direita
 const SAND_K   := 6.0                ## areia da partida ×3 com o jogador ×2
 const GROUND_Y := 145.0
-const LAKE_POS := Vector2(40, 27)
-const PYR_K    := 2.6
-const PYR_POS  := Vector2(-50, -40)
+const LAKE_POS := Vector2(75, 27)
+const PYR_FROM := Rect2(391, 72, 89, 57)   ## recorte em title_pyramids.png
+const PYR_POS  := Vector2(-88, 5)
+const GRENADE_K   := 1.15
+const GRENADE_POS := Vector2(224, 180)
 const PALMS := [   ## [posição, espelhado]
-	[Vector2(-150, -96), false],
+	[Vector2(-160, -111), false],
 ]
 
 func _sprite(parent: Node, tex: Texture2D, k: float) -> Sprite2D:
