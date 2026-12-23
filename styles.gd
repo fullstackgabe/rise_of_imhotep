@@ -45,6 +45,50 @@ static func back_button(on_pressed: Callable) -> Button:
 	btn.pressed.connect(on_pressed)
 	return btn
 
+const CONFIRM_DIM := Color(0.7, 0.7, 0.7, 0.75)
+
+## Botão de confirmar uma escolha (Iniciar, Selecionar), igual aos da tela inicial: nasce apagado e
+## desativado; `light_confirm` acende quando algo é escolhido. Sem foco: Enter/controle é da tela.
+static func confirm_button(text: String, on_pressed: Callable, size := Vector2(300, 66), font_size := 23) -> Button:
+	var btn := Button.new()
+	btn.text = text
+	btn.custom_minimum_size = size
+	btn.size = btn.custom_minimum_size
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.add_theme_font_size_override("font_size", font_size)
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var sb := StyleBoxTexture.new()
+		sb.texture = load("res://backgrounds/button_%s.png" % ("normal" if state == "disabled" else state))
+		sb.set_texture_margin_all(12)   ## moldura do mesmo grosso em qualquer tamanho
+		if state == "pressed":
+			sb.content_margin_top = 4.0
+		btn.add_theme_stylebox_override(state, sb)
+	for c in ["font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		btn.add_theme_color_override(c, Color("ffe9a8"))
+	btn.add_theme_color_override("font_color", Color("f3cd74"))
+	btn.add_theme_color_override("font_disabled_color", Color("b09a6a"))
+	btn.add_theme_color_override("font_outline_color", Color("1a0d07"))
+	btn.add_theme_constant_override("outline_size", 6)
+	btn.pressed.connect(on_pressed)
+	light_confirm(btn, false)
+	return btn
+
+static func light_confirm(btn: Button, on: bool) -> void:
+	if on and not btn.disabled:
+		return   ## já aceso
+	if btn.has_meta("tw"):
+		btn.get_meta("tw").kill()   ## escolha muito rápida: não deixa acender depois de apagado
+	btn.disabled = not on
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if on else Control.CURSOR_ARROW
+	btn.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE   ## apagado, o clique passa para a carta
+	if on:
+		var tw := btn.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw.tween_property(btn, "modulate", Color.WHITE, 0.2)
+		btn.set_meta("tw", tw)
+	else:
+		btn.modulate = CONFIRM_DIM
+
 ## Telas de menu são desenhadas em 1280×720. Com o jogo ocupando a tela toda (aspect expand, sem borda
 ## preta), a área visível pode ser mais larga ou mais alta: centraliza a tela e estica o fundo.
 static func fit_menu(screen: Node2D, bg: ColorRect = null) -> void:
