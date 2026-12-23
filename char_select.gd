@@ -270,10 +270,10 @@ func _start_game() -> void:
 
 func _show_loading() -> void:
 	var layer := CanvasLayer.new()
-	layer.layer = 50
+	layer.layer = 60   ## cobre também o botão de som (50)
 	add_child(layer)
 	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.03, 0.01, 0.92)
+	bg.color = Color.BLACK   ## tela toda preta (usuário 22/12)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(bg)

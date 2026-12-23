@@ -8,7 +8,7 @@ const FORCE_COLOR := Color(1.00, 0.55, 0.18, 1)
 const RES_COLOR   := Color(0.25, 0.82, 0.38, 1)
 const FIRE_COLOR  := Color(0.72, 0.30, 1.00, 1)
 const VALUE_COLOR := Color(1.0, 0.95, 0.82)
-const REGEN_COLOR := Color(0.15, 0.85, 0.70, 1)
+const REGEN_COLOR := Color(0.95, 0.22, 0.25, 1)
 
 const CARDS := ["SpeedCard", "ForceCard", "FireCard", "ResCard", "RegenCard"]   ## mesma ordem de `_confirm`
 
@@ -121,6 +121,9 @@ func _ready() -> void:
 	_card_icon("FireCard").texture   = load("res://icons/icon_fire_rate.png")
 	_card_icon("RegenCard").texture  = load("res://icons/icon_regen.png")
 
+	_scale_icon("FireCard", 1.3)
+	_scale_icon("ForceCard", 0.8)
+
 	## largura fixa e centralizadas
 	var cards: HBoxContainer = get_node("Control/Panel/Margin/VBox/Cards")
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -150,6 +153,20 @@ func _ready() -> void:
 
 func _card_icon(card_name: String) -> TextureRect:
 	return get_node("Control/Panel/Margin/VBox/Cards/" + card_name + "/VBox/Icon")
+
+## Muda só o desenho: o espaço de 64×64 fica igual, então os textos das cartas continuam alinhados.
+## Num filho, porque o VBox devolve a escala dos próprios filhos para 1.
+func _scale_icon(card_name: String, k: float) -> void:
+	var slot := _card_icon(card_name)
+	var art := TextureRect.new()
+	art.texture = slot.texture
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.size = slot.custom_minimum_size
+	art.pivot_offset = art.size / 2.0
+	art.scale = Vector2.ONE * k
+	slot.texture = null
+	slot.add_child(art)
 
 ## Linha "antes → depois". A seta é desenhada: a fonte do jogo não tem "→" (na web sairia um quadradinho).
 func _set_value(card_name: String, before: String, after: String) -> void:
